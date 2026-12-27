@@ -213,7 +213,9 @@ end
 local function SetTargetData(target)
   if target and route:IsQuestActive(target.questid) then target.seen = true end
   route.target = target
-  route.resolved = nil
+  -- sofort bestimmen: im Stand rechnet die Route sonst nur einmal je Sekunde
+  route.resolved = target and route:Resolve(target) or nil
+  route.tick = 0
   route.targetKey = nil
   route.targetMissing = target and true or nil
   route.targetGone = nil

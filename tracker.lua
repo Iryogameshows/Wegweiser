@@ -521,7 +521,13 @@ function tracker.ButtonUpdate(button)
 
   -- Farbstreifen in der Markerfarbe, Pfeilsymbol fuer das aktuelle Ziel
   local target = pfQuest.route.target
-  if target and target.title == button.title then button.mark:Show() else button.mark:Hide() end
+  if target and target.title == button.title then
+    button.mark:Show()
+    button.icon:SetAlpha(0)
+  else
+    button.mark:Hide()
+    button.icon:SetAlpha(1)
+  end
   if button.node then
     button.strip:SetTexture(pfMap.str2rgb(button.title))
   end
@@ -1059,12 +1065,12 @@ function tracker.ButtonAdd(title, node)
     row.strip:SetPoint("BOTTOMLEFT", 0, 2)
     row.strip:SetWidth(2)
 
-    -- Pfeil links ausserhalb der Zeile verdeckt nichts und bleibt auch bei
-    -- langen Titeln sichtbar
+    -- Der Pfeil ersetzt das Symbol der Zeile. Links ausserhalb waere er
+    -- unsichtbar, wenn der Tracker am Bildschirmrand steht.
     row.mark = row:CreateTexture(nil, "OVERLAY")
     row.mark:SetTexture(pfQuestConfig.path .. "\\img\\tracker_arrow")
     row.mark:SetVertexColor(1, 0.82, 0)
-    row.mark:SetPoint("TOPRIGHT", row, "TOPLEFT", -1, -3)
+    row.mark:SetPoint("TOPLEFT", 16, -3)
     row.mark:SetWidth(14)
     row.mark:SetHeight(14)
     row.mark:Hide()
