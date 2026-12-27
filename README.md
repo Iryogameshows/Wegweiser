@@ -37,6 +37,11 @@ und TinyStick) neu geschrieben; dessen Belohnungsdaten liegen in
 | Pfeil | Rechtsklick | Quest auswählen |
 | Pfeil | Umschalt + Ziehen | verschieben |
 
+Laufende NPCs verfolgt der Pfeil live, solange sie anvisiert sind (Questgeber in
+der Nähe visiert er selbst an, abschaltbar). Das braucht `UnitXP_SP3` oder
+SuperWoW; `/ww live` sagt, ob es läuft. UnitXP_SP3 nennt nur die Entfernung, die
+Richtung steht deshalb erst nach einigen Schritten fest.
+
 Befehle: `/ww`, `/ww arrow next|prev|auto|<Questname>`, `/ww tracker`,
 `/ww list`, `/ww loot`, `/ww lock`, `/ww config`. Tastenbelegung im Spielmenü unter „Wegweiser“.
 
@@ -48,6 +53,7 @@ Befehle: `/ww`, `/ww arrow next|prev|auto|<Questname>`, `/ww tracker`,
 - `tracker.lua`, `contextmenu.lua`, `config.lua` Oberfläche
 - `questinfo.lua` Ketten, Zustand, Belohnungen; `questlist.lua`,
   `questdetails.lua`, `mobloot.lua` die Fenster dazu
+- `live.lua` Verfolgung laufender NPCs
 - `map.lua` Marker, Farben, Größen; `tools/marker.py` zeichnet die Symbole
 - `db/`, `turtle/` Datenbank und Turtle-Ergänzungen
 

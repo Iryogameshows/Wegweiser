@@ -18,6 +18,7 @@ SlashCmdList["PFDB"] = function(input, editbox)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff lock |cffcccccc - " .. pfQuest_Loc["Lock map tracker"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff tracker |cffcccccc - " .. pfQuest_Loc["Show map tracker"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff list |cffcccccc - " .. pfQuest_Loc["Show all quests of the zone on the map"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff live |cffcccccc - " .. pfQuest_Loc["Check whether moving NPCs can be followed"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff loot |cffcccccc - " .. pfQuest_Loc["Show the loot of your target"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff journal |cffcccccc - " .. pfQuest_Loc["Show quest journal"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff arrow |cffcccccc - " .. pfQuest_Loc["Show or hide the arrow"])
@@ -361,6 +362,12 @@ SlashCmdList["PFDB"] = function(input, editbox)
   -- argument: list
   if arg1 == "list" then
     pfQuest:ToggleQuestList()
+    return
+  end
+
+  -- argument: live
+  if arg1 == "live" then
+    pfQuest.live:PrintStatus()
     return
   end
 

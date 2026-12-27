@@ -170,6 +170,8 @@ pfQuest_defconfig = {
   }, tooltip = L["Area Center leads you to where most targets are. Closest Spawn leads you to the nearest single target."] },
   { text = L["Switch To Closer Objectives"], default = "1", type = "checkbox", config = "arrowswitch", tooltip = L["While no quest is selected, the arrow changes to another objective as soon as that one is clearly closer."] },
   { text = L["Guide Across Zones"], default = "1", type = "checkbox", config = "arrowzones", tooltip = L["Also points to objectives in other zones of the same continent."] },
+  { text = L["Follow Moving NPCs Live"], default = "1", type = "checkbox", config = "livetrack", tooltip = L["Points to where an NPC really is, as long as you target it or hover over it. Needs UnitXP_SP3 or SuperWoW."] },
+  { text = L["Target Quest NPCs Automatically"], default = "1", type = "checkbox", config = "livetarget", tooltip = L["Targets the quest giver the arrow leads to as soon as it is close. Only outside combat and only while you have no target."] },
   { text = L["Fade Other Quests On The Map"], default = "1", type = "checkbox", config = "arrowdim", tooltip = L["While a quest is selected, markers of all other quests are shown faded."] },
   { text = L["Reset Arrow Position"], default = "1", type = "button", func = function()
     pfQuest_config["arrowpos"] = nil
@@ -516,7 +518,7 @@ local function ApplyNewSetting(config)
     pfQuestConfig:RequestRefresh("map")
   elseif config == "maplist" or config == "listdone" then
     if pfQuest.RefreshQuestList then pfQuest:RefreshQuestList() end
-  elseif config ~= "trackerlock" and config ~= "rewardtips" and config ~= "loottips"
+  elseif config ~= "trackerlock" and config ~= "livetrack" and config ~= "livetarget" and config ~= "rewardtips" and config ~= "loottips"
     and config ~= "lootlines" and config ~= "lootquality" then
     return nil
   end

@@ -400,6 +400,106 @@ UnitName, UnitExists, GetItemInfo = oldname, oldexists, olditem
 GameTooltip:Hide()
 SlashCmdList.PFDB("arrow riverpaw"); WOW.tick(1)
 
+-- [[ Laufende NPCs ]]
+local live = pfQuest.live
+SlashCmdList.PFDB("live")
+check("ohne Erweiterung aus", not live:GetMethod() and not live:Apply({ entry = { 1, 1, { spawn = "x" } } }).live)
+
+local W, H = pfMap.minimap_sizes[12][1], pfMap.minimap_sizes[12][2]
+local npc, giver -- NPC-Ort in Yards
+for id in pairs(once) do
+  local d = pfDB.quests.data[id]
+  if qi:GetState(id) == "available" and d.start and d.start.U and getn(d.start.U) == 1 then
+    local u = pfDB.units.data[d.start.U[1]]
+    local c = u and u.coords and getn(u.coords) == 1 and u.coords[1]
+    if c and c[3] == 12 and c[1] > 30 and c[1] < 70 and c[2] > 40 and c[2] < 80 and (not giver or id < giver) then giver = id end
+  end
+end
+local unitid = pfDB.quests.data[giver].start.U[1]
+local npcname, base = pfDB.units.loc[unitid], pfDB.units.data[unitid].coords[1]
+local target, tries, cleared = nil, 0, 0
+local o = { UnitName, UnitExists, UnitXP, UnitIsPlayer, UnitIsDead }
+UnitName = function(u) if u == "target" then return target end return o[1](u) end
+UnitExists = function(u) return u == "target" and target and 1 or nil end
+UnitIsDead = function(u) return nil end
+UnitIsPlayer = function() return nil end
+local function dist() local dx, dy = WOW.pos[1] * W - npc[1], WOW.pos[2] * H - npc[2] return sqrt(dx * dx + dy * dy) end
+UnitXP = function(what, a, b)
+  if what ~= "distanceBetween" then return 100 end
+  if b == "player" then return 0 end
+  return target == npcname and dist() or nil
+end
+TargetByName = function(n, exact) tries = tries + 1; if n == npcname and dist() < 100 then target = n end end
+ClearTarget = function() cleared = cleared + 1; target = nil end
+WOW.fire("PLAYER_ENTERING_WORLD"); WOW.tick(1)
+check("UnitXP_SP3 erkannt", live:GetMethod() == "UnitXP_SP3", live:GetMethod())
+
+-- Der NPC geht hin und her, der Spieler laeuft dem Pfeil nach (7 yd/s).
+math.randomseed(7)
+local late, reached, runs, share, within = 0, 0, 12, 0, 0
+for run = 1, runs do
+  target = nil
+  local a, b = run * 2.1, run * 1.3
+  npc = { base[1] / 100 * W + math.cos(b) * 35, base[2] / 100 * H + math.sin(b) * 35 }
+  WOW.pos = { (base[1] / 100 * W + math.cos(a) * 80) / W, (base[2] / 100 * H + math.sin(a) * 80) / H }
+  route:ClearTarget(); WOW.tick(62); pfQuest:PointToQuest(giver); WOW.tick(0.2)
+  local heading, first, near = run, nil, nil
+  for i = 1, 600 do
+    if math.mod(i, 160) == 0 then heading = heading + 1.8 end
+    npc[1], npc[2] = npc[1] + math.cos(heading) * 0.125, npc[2] + math.sin(heading) * 0.125
+    local info = route:GetNavigation()
+    if dist() > 5 and info.distance > 0.1 then
+      WOW.pos = { WOW.pos[1] + info.east / sqrt(info.east ^ 2 + info.south ^ 2 + 0.01) * 0.35 / W, WOW.pos[2] + info.south / sqrt(info.east ^ 2 + info.south ^ 2 + 0.01) * 0.35 / H }
+    end
+    WOW.tick(0.05)
+    if info.live == "(live)" and dist() > 10 then
+      first = first or i / 20
+      local tx, ty = npc[1] - WOW.pos[1] * W, npc[2] - WOW.pos[2] * H
+      share = share + 1; within = within + (tx * info.east + ty * info.south > 0.7 * dist() * sqrt(info.east ^ 2 + info.south ^ 2) and 1 or 0)
+    end
+    if dist() < 6 then near = near or i / 20 end
+  end
+  if near then reached = reached + 1; late = max(late, near) else print("nicht erreicht, Lauf " .. run, dist()) end
+end
+print(string.format("Verfolgung: %d von %d erreicht, laengster Lauf %.1f s, bei \"live\" zu %.0f %% unter 45 Grad daneben", reached, runs, late, within / share * 100))
+errors("Verfolgung per Entfernung")
+local spent = os.clock(); WOW.tick(20); spent = os.clock() - spent
+print(string.format("Verfolgung laeuft mit: %.1f ms je Sekunde Spielzeit (ganzes Addon)", spent / 20 * 1000))
+check("laufender NPC wird erreicht", reached == runs, reached)
+check("Richtung stimmt meistens", within / share > 0.9, within / share)
+check("hat selbst anvisiert", tries > 0 and target == npcname)
+check("Pfeil sagt live", strfind(arrow.distance:GetText(), "(live)", 1, true), arrow.distance:GetText())
+check("Punkt auf der Minimap", live.miniDot:IsShown())
+ToggleWorldMap(); WOW.tick(0.5); check("Punkt auf der Karte", live.worldDot:IsVisible()); WorldMapFrame:Hide()
+-- abgewaehlt: eine Minute Ruhe, letzter Ort bleibt kurz stehen
+target = nil; tries = 0; WOW.tick(10)
+check("nach dem Abwaehlen Ruhe", tries == 0 and not target, tries)
+check("Pfeil sagt gesehen", strfind(arrow.distance:GetText(), "seen", 1, true), arrow.distance:GetText())
+WOW.tick(30); check("danach Datenbankort", not strfind(arrow.distance:GetText(), "seen", 1, true))
+WOW.tick(30); check("spaeter wieder anvisiert", target == npcname)
+-- im Kampf und mit eigenem Ziel nie
+target = nil; pfQuest_config.livetarget = "0"; tries = 0; WOW.tick(70); check("Anvisieren abschaltbar", tries == 0)
+pfQuest_config.livetarget = "1"; target = "Anderer"; WOW.tick(5); check("eigenes Ziel bleibt", target == "Anderer" and cleared == 0)
+
+-- SuperWoW: genaue Position, auch nachdem das Ziel weg ist
+target = npcname
+SUPERWOW_VERSION = "1.4"
+UnitExists = function(u) if u == "target" and target then return 1, "0xABC" end end
+UnitPosition = function(u)
+  if u == "player" then return 5000 - WOW.pos[2] * H, 9000 - WOW.pos[1] * W, 0 end
+  if u == "0xABC" or u == "target" then return 5000 - npc[2], 9000 - npc[1], 0 end
+end
+WOW.pos = { base[1] / 100 + 0.02, base[2] / 100 }
+WOW.fire("PLAYER_ENTERING_WORLD"); WOW.tick(0.5); target = nil; WOW.tick(0.5)
+local info = route:GetNavigation()
+check("SuperWoW erkannt", live:GetMethod() == "SuperWoW")
+check("SuperWoW Ort genau", info.live == "(live)" and abs(info.east - (npc[1] - WOW.pos[1] * W)) < 0.1 and abs(info.south - (npc[2] - WOW.pos[2] * H)) < 0.1, info.live)
+errors("Verfolgung per SuperWoW")
+SUPERWOW_VERSION, UnitPosition, TargetByName, ClearTarget = nil, nil, nil, nil
+UnitName, UnitExists, UnitXP, UnitIsPlayer, UnitIsDead = unpack(o)
+WOW.fire("PLAYER_ENTERING_WORLD"); route:ClearTarget(); WOW.pos = { 0.5, 0.5 }
+SlashCmdList.PFDB("arrow riverpaw"); WOW.tick(1)
+
 -- [[ Fortschritt und Abgabe ]]
 WOW.quests[4].objectives[1] = { "Painted Gnoll Armband: 8/8", "item", true }; WOW.quests[4].complete = true
 WOW.fire("QUEST_LOG_UPDATE"); WOW.tick(3)

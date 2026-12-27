@@ -2,7 +2,7 @@
 ## Title: Wegweiser
 ## Notes: Quest helper with selectable arrow. Based on pfQuest and pfQuest-turtle.
 ## Author: Iryo, based on pfQuest by Shagu, txtsd, Rivi
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-Database: 1.0.39
 ## OptionalDeps: pfUI, pfQuest, pfQuest-turtle, pfExtend
 ## SavedVariables: pfQuest_questcache, pfQuest_global, pfQuest_turtlecount
@@ -89,4 +89,5 @@ questinfo.lua
 questlist.lua
 questdetails.lua
 mobloot.lua
+live.lua
 turtle\pfQuest-config-resize.lua

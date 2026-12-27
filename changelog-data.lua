@@ -1,4 +1,7 @@
 if WW_Blocked then return end pfQuestChangelog:Register("Wegweiser", {
+{ ["version"] = "1.2.0", ["date"] = "2026-12-27", ["notes"] = {
+"Arrow, map and minimap follow walking NPCs live. Needs UnitXP_SP3 or SuperWoW; /ww live shows whether it works."
+} },
 { ["version"] = "1.1.0", ["date"] = "2026-12-27", ["notes"] = {
 "Replaces pfExtend: creature loot in tooltips, quest list with quest chains on the map, quest details with rewards.",
 "Tracker: the whole left side folds a quest, and every quest now has something to unfold."

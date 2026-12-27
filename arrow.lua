@@ -282,7 +282,7 @@ local function UpdateArrow()
   if info.distance and entry.map ~= route:GetPlayer() and place then
     text = text .. "|r  |cffcccccc" .. place
   end
-  SetLine(arrow.distance, text .. "|r  |cff999999" .. (chosen and L["(selected)"] or L["(nearest)"]))
+  SetLine(arrow.distance, text .. "|r  |cff999999" .. (info.live or chosen and L["(selected)"] or L["(nearest)"]))
 
   if not arrow:IsShown() then arrow:Show() end
 end
