@@ -1,4 +1,4 @@
-pfDB["professions"]["enUS-turtle"] = {
+if WW_Blocked then return end pfDB["professions"]["enUS-turtle"] = {
   [6] = "Frost",
   [8] = "Fire",
   [26] = "Arms",

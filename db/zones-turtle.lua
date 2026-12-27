@@ -1,4 +1,4 @@
-pfDB["zones"]["data-turtle"] = {
+if WW_Blocked then return end pfDB["zones"]["data-turtle"] = {
   [460] = { 406, 7.49, 7.49, 49.55, 61.98 },
   [461] = { 406, 14.47, 18.71, 66.32, 51.57 },
   [464] = { 406, 8.88, 10.33, 51.05, 45.88 },

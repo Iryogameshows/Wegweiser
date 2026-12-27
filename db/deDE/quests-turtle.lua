@@ -1,4 +1,4 @@
-pfDB["quests"]["deDE-turtle"] = {
+if WW_Blocked then return end pfDB["quests"]["deDE-turtle"] = {
   [1] = "_",
   [2] = {
     ["D"] = "Der mächtige Hippogryph Scharfkralle wurde getötet und die Klaue der erschlagenen Bestie dient als Beweis für Euren Sieg.$b$bSenani Donnerherz in der Silberwindzuflucht wird zum Beweis Eurer Tat sicher gern diese Trophäe sehen wollen.",

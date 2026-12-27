@@ -1,4 +1,4 @@
-pfDB["areatrigger"]["data"] = {
+if WW_Blocked then return end pfDB["areatrigger"]["data"] = {
   [45] = {
     ["coords"] = {
       [1] = { 84.8, 30.3, 85 },

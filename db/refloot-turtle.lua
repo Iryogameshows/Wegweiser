@@ -1,4 +1,4 @@
-pfDB["refloot"]["data-turtle"] = {
+if WW_Blocked then return end pfDB["refloot"]["data-turtle"] = {
   [1015] = "_",
   [1016] = "_",
   [1017] = "_",

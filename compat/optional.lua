@@ -1,4 +1,4 @@
--- Optional client extensions. These are DLL-provided APIs, not addon
+if WW_Blocked then return end -- Optional client extensions. These are DLL-provided APIs, not addon
 -- dependencies, so every call is guarded and the normal 1.12 path remains
 -- the default when they are absent.
 local optional = {}

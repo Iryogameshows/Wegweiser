@@ -1,4 +1,4 @@
-pfDB["quests"]["deDE"] = {
+if WW_Blocked then return end pfDB["quests"]["deDE"] = {
   [1] = {
     ["D"] = "$Tpunk;!  Kill Kobold Vermin, 2 of em. NEW TEST AGAIN",
     ["O"] = "Kill Kobold Vermin, 2 of em.",

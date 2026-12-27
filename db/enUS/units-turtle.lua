@@ -1,4 +1,4 @@
-pfDB["units"]["enUS-turtle"] = {
+if WW_Blocked then return end pfDB["units"]["enUS-turtle"] = {
   [62854] = "P'li",
   [4] = "Snowy Gryphon",
   [5] = "Ebon Gryphon",

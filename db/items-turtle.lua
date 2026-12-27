@@ -1,4 +1,4 @@
-pfDB["items"]["data-turtle"] = {
+if WW_Blocked then return end pfDB["items"]["data-turtle"] = {
   [1] = {
     ["O"] = {
       [113768] = 0.2,

@@ -1,4 +1,4 @@
--- Standalone resize/zoom support for the pfQuest configuration window.
+if WW_Blocked then return end -- Standalone resize/zoom support for the pfQuest configuration window.
 -- Keep this module last in the TOC so it can be copied to another branch as-is.
 
 local MIN_SCALE = 0.60
@@ -90,7 +90,7 @@ local function InstallConfigResize()
 
   grip:SetScript("OnEnter", function()
     GameTooltip:SetOwner(this, "ANCHOR_TOP")
-    GameTooltip:SetText("Resize pfQuest Config")
+    GameTooltip:SetText("Resize Window")
     GameTooltip:AddLine("Drag left or right to change the window size. Double-click to reset.", 1, 1, 1, true)
     GameTooltip:Show()
   end)

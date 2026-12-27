@@ -1,0 +1,87 @@
+## Interface: 11200
+## Title: Wegweiser
+## Notes: Quest helper with selectable arrow. Based on pfQuest and pfQuest-turtle.
+## Author: Iryo, based on pfQuest by Shagu, txtsd, Rivi
+## Version: 1.0.0
+## X-Database: 1.0.39
+## OptionalDeps: pfUI, pfQuest, pfQuest-turtle
+## SavedVariables: pfQuest_questcache, pfQuest_global, pfQuest_turtlecount
+## SavedVariablesPerCharacter: pfQuest_config, pfBrowser_fav, pfQuest_history, pfQuest_colors, pfQuest_server, pfQuest_track
+
+init.lua
+
+db\init.lua
+db\items.lua
+db\units.lua
+db\objects.lua
+db\refloot.lua
+db\quests-itemreq.lua
+db\quests.lua
+db\zones.lua
+db\minimap.lua
+db\areatrigger.lua
+db\meta.lua
+
+db\enUS\items.lua
+db\enUS\units.lua
+db\enUS\objects.lua
+db\enUS\quests.lua
+db\enUS\zones.lua
+db\enUS\professions.lua
+db\deDE\quests.lua
+
+compat\pfUI.lua
+compat\client.lua
+compat\optional.lua
+overwrites.lua
+locales.lua
+config.lua
+changelog.lua
+changelog-data.lua
+slashcmd.lua
+database.lua
+icons.lua
+map.lua
+quest.lua
+route.lua
+targets.lua
+arrow.lua
+contextmenu.lua
+tracker.lua
+browser.lua
+journal.lua
+menu.lua
+bindings.lua
+
+db\items-turtle.lua
+db\units-turtle.lua
+db\objects-turtle.lua
+db\refloot-turtle.lua
+db\quests-itemreq-turtle.lua
+db\quests-turtle.lua
+db\patches-turtle.lua
+db\feature-compat.lua
+db\zones-turtle.lua
+db\minimap-turtle.lua
+db\areatrigger-turtle.lua
+db\meta-turtle.lua
+
+db\enUS\items-turtle.lua
+db\enUS\units-turtle.lua
+db\enUS\objects-turtle.lua
+db\enUS\quests-turtle.lua
+db\enUS\zones-turtle.lua
+db\enUS\professions-turtle.lua
+db\deDE\quests-turtle.lua
+
+turtle\overwrites.lua
+turtle\patchtable.lua
+turtle\pfQuest-trees.lua
+turtle\pfQuest-config.lua
+turtle\pfQuest-worldmap.lua
+turtle\pfQuest-lootpanel.lua
+turtle\pfquest-questlog.lua
+turtle\pfQuest-nameplates.lua
+turtle\pfQuest-announce.lua
+turtle\pfQuest-partyprogress.lua
+turtle\pfQuest-config-resize.lua

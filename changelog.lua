@@ -1,4 +1,4 @@
--- Shared presentation; each edition supplies only its own small release list.
+if WW_Blocked then return end -- Shared presentation; each edition supplies only its own small release list.
 pfQuestChangelog = { sources = {} }
 local changelog = pfQuestChangelog
 
@@ -9,7 +9,7 @@ end
 
 function changelog:BuildText()
   local entries, installed = {}, {}
-  for _, addon in ipairs({ "pfQuest", "pfQuest-turtle" }) do
+  for _, addon in ipairs({ "Wegweiser" }) do
     if self.sources[addon] then
       local version = GetAddOnMetadata(addon, "Version") or "unknown"
       table.insert(installed, addon .. " " .. version)

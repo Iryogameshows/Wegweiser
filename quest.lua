@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 local _, _, _, client = GetBuildInfo()
 client = client or 11200
@@ -178,7 +178,7 @@ if pfQuestCompat.optional and pfQuestCompat.optional.questEvents then
 end
 pfQuest:SetScript("OnEvent", function()
   if event == "ADDON_LOADED" then
-    if arg1 == "pfQuest" or arg1 == "pfQuest-tbc" or arg1 == "pfQuest-wotlk" then
+    if arg1 == "Wegweiser" then
       pfQuest:AddQuestLogIntegration()
       pfQuest:AddWorldMapIntegration()
       this.lock = GetTime() + 10
@@ -587,7 +587,7 @@ end
 
 -- register popup dialog to copy urls
 StaticPopupDialogs["PFQUEST_URLCOPY"] = {
-  text = "|cff33ffccpf|cffffffffQuest " .. pfQuest_Loc["Online Search"],
+  text = "Wegweiser " .. pfQuest_Loc["Online Search"],
   button1 = "Close",
   hasEditBox = 1,
   hasWideEditBox = 1,
@@ -786,11 +786,27 @@ function pfQuest:AddQuestLogIntegration()
     pfQuest.questLogOnShowHook = true
   end
 
+  pfQuest.buttonArrow = pfQuest.buttonArrow or CreateFrame("Button", "pfQuestArrow", dockFrame, "UIPanelButtonTemplate")
+  pfQuest.buttonArrow:SetWidth(58)
+  pfQuest.buttonArrow:SetHeight(20)
+  pfQuest.buttonArrow:SetText(pfQuest_Loc["Arrow"])
+  pfQuest.buttonArrow:SetPoint("TOP", dockTitle, "TOP", -118, 0)
+  pfQuest.buttonArrow:SetScript("OnClick", function()
+    local title, _, _, header = compat.GetQuestLogTitle(GetQuestLogSelection())
+    if not title or header then return end
+    for questid, data in pairs(pfQuest.questlog) do
+      if data.title == title then
+        pfQuest.route:SetQuest(questid, title)
+        return
+      end
+    end
+  end)
+
   pfQuest.buttonShow = pfQuest.buttonShow or CreateFrame("Button", "pfQuestShow", dockFrame, "UIPanelButtonTemplate")
-  pfQuest.buttonShow:SetWidth(70)
+  pfQuest.buttonShow:SetWidth(58)
   pfQuest.buttonShow:SetHeight(20)
   pfQuest.buttonShow:SetText(pfQuest_Loc["Show"])
-  pfQuest.buttonShow:SetPoint("TOP", dockTitle, "TOP", -110, 0)
+  pfQuest.buttonShow:SetPoint("TOP", dockTitle, "TOP", -59, 0)
   pfQuest.buttonShow:SetScript("OnClick", function()
     local questIndex = GetQuestLogSelection()
     local questids = pfDatabase:GetQuestIDs(questIndex)
@@ -806,10 +822,10 @@ function pfQuest:AddQuestLogIntegration()
   end)
 
   pfQuest.buttonHide = pfQuest.buttonHide or CreateFrame("Button", "pfQuestHide", dockFrame, "UIPanelButtonTemplate")
-  pfQuest.buttonHide:SetWidth(70)
+  pfQuest.buttonHide:SetWidth(58)
   pfQuest.buttonHide:SetHeight(20)
   pfQuest.buttonHide:SetText(pfQuest_Loc["Hide"])
-  pfQuest.buttonHide:SetPoint("TOP", dockTitle, "TOP", -37, 0)
+  pfQuest.buttonHide:SetPoint("TOP", dockTitle, "TOP", 0, 0)
   pfQuest.buttonHide:SetScript("OnClick", function()
     local questIndex = GetQuestLogSelection()
     local title, _, _, header, _, complete = compat.GetQuestLogTitle(questIndex)
@@ -821,10 +837,10 @@ function pfQuest:AddQuestLogIntegration()
   end)
 
   pfQuest.buttonClean = pfQuest.buttonClean or CreateFrame("Button", "pfQuestClean", dockFrame, "UIPanelButtonTemplate")
-  pfQuest.buttonClean:SetWidth(70)
+  pfQuest.buttonClean:SetWidth(58)
   pfQuest.buttonClean:SetHeight(20)
   pfQuest.buttonClean:SetText(pfQuest_Loc["Clean"])
-  pfQuest.buttonClean:SetPoint("TOP", dockTitle, "TOP", 37, 0)
+  pfQuest.buttonClean:SetPoint("TOP", dockTitle, "TOP", 59, 0)
   pfQuest.buttonClean:SetScript("OnClick", function()
     pfMap:DeleteNode("PFQUEST")
     -- A manually selected map pin owns the route arrow until its explicit
@@ -837,10 +853,10 @@ function pfQuest:AddQuestLogIntegration()
   end)
 
   pfQuest.buttonReset = pfQuest.buttonReset or CreateFrame("Button", "pfQuestReset", dockFrame, "UIPanelButtonTemplate")
-  pfQuest.buttonReset:SetWidth(70)
+  pfQuest.buttonReset:SetWidth(58)
   pfQuest.buttonReset:SetHeight(20)
   pfQuest.buttonReset:SetText(pfQuest_Loc["Reset"])
-  pfQuest.buttonReset:SetPoint("TOP", dockTitle, "TOP", 110, 0)
+  pfQuest.buttonReset:SetPoint("TOP", dockTitle, "TOP", 118, 0)
   pfQuest.buttonReset:SetScript("OnClick", function()
     pfQuest:ResetAll()
   end)

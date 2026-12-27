@@ -1,4 +1,4 @@
--- Custom Icons for Specific Nodes
+if WW_Blocked then return end -- Custom Icons for Specific Nodes
 --
 -- This file contains custom icon definitions for specific nodes in the game.
 -- Each node has a unique identifier that is used to determine its localized name.

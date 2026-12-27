@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 
 -- Performance: cache frequently-used globals
@@ -21,7 +21,7 @@ if not pfQuestConfig then
   pfQuestConfig:Hide()
 end
 if not pfQuestConfig.path then
-  pfQuestConfig.path = "Interface\\AddOns\\pfQuest"
+  pfQuestConfig.path = "Interface\\AddOns\\Wegweiser"
 end
 
 pfDatabase = { icons = {} }
@@ -55,48 +55,86 @@ local function patchtable(base, diff)
 end
 
 -- Return the best cluster point for a coordiante table
-local best, neighbors = { index = 1, neighbors = 0 }, 0
-local cache, cacheindex = {}, nil
+local cache = {}
 local cache_count = 0
 local CLUSTER_CACHE_MAX = 200
-local ymin, ymax, xmin, xmax
-local function getcluster(tbl, name)
-  local count = 0
-  best.index, best.neighbors = 1, 0
-  cacheindex = format("%s:%s", name, getn(tbl))
-
-  -- calculate new cluster if nothing is cached
-  if not cache[cacheindex] then
-    -- evict cache if too large
-    if cache_count >= CLUSTER_CACHE_MAX then
-      cache = {}
-      cache_count = 0
-    end
-    for index, data in pairs(tbl) do
-      -- precalculate the limits, and compare directly.
-      -- This way is much faster than the math.abs function.
-      xmin, xmax = data[1] - 5, data[1] + 5
-      ymin, ymax = data[2] - 5, data[2] + 5
-      neighbors = 0
-      count = count + 1
-
-      for _, compare in pairs(tbl) do
-        if compare[1] > xmin and compare[1] < xmax and compare[2] > ymin and compare[2] < ymax then
-          neighbors = neighbors + 1
-        end
-      end
-
-      if neighbors > best.neighbors then
-        best.neighbors = neighbors
-        best.index = index
-      end
-    end
-
-    cache[cacheindex] = { tbl[best.index][1] + 0.001, tbl[best.index][2] + 0.001, count }
-    cache_count = cache_count + 1
+-- Fasst die Fundorte eines Ziels zu hoechstens drei Gebieten zusammen.
+-- Vorher gab es nur eins je Zone: lag eine Quest an zwei Enden der Karte,
+-- zeigten Symbol und Pfeil stets auf dasselbe. Gezaehlt wird ueber ein Raster
+-- von 5 Einheiten, damit der Aufwand linear mit der Zahl der Fundorte steigt.
+-- Rueckgabe: Liste aus { x, y, Anzahl }.
+local CLUSTER_CELL, CLUSTER_CLAIM, CLUSTER_MAX = 5, 11, 3
+local function getclusters(tbl, name)
+  local total = getn(tbl)
+  local cacheindex = format("%s:%s", name, total)
+  if cache[cacheindex] then return cache[cacheindex] end
+  if cache_count >= CLUSTER_CACHE_MAX then
+    cache = {}
+    cache_count = 0
   end
 
-  return cache[cacheindex][1], cache[cacheindex][2], cache[cacheindex][3]
+  local points, first = {}, nil
+  for index, data in ipairs(tbl) do points[index] = data end
+
+  local clusters = {}
+  while getn(clusters) < CLUSTER_MAX and getn(points) > 0 do
+    local cells = {}
+    for _, data in ipairs(points) do
+      local cx, cy = math.floor(data[1] / CLUSTER_CELL), math.floor(data[2] / CLUSTER_CELL)
+      local key = cy * 1000 + cx
+      cells[key] = (cells[key] or 0) + 1
+    end
+
+    -- dichtestes Feld samt Nachbarn; bei Gleichstand das kleinste Feld,
+    -- weil die Reihenfolge von pairs() nicht festliegt
+    local bestKey, bestCount
+    for key in pairs(cells) do
+      local count = 0
+      for dy = -1, 1 do
+        for dx = -1, 1 do count = count + (cells[key + dy * 1000 + dx] or 0) end
+      end
+      if not bestCount or count > bestCount or (count == bestCount and key < bestKey) then
+        bestKey, bestCount = key, count
+      end
+    end
+
+    -- Schwerpunkt, dann der wirkliche Fundort, der ihm am naechsten liegt
+    local by = math.floor(bestKey / 1000)
+    local bx = bestKey - by * 1000
+    local sx, sy, n = 0, 0, 0
+    for _, data in ipairs(points) do
+      local cx, cy = math.floor(data[1] / CLUSTER_CELL), math.floor(data[2] / CLUSTER_CELL)
+      if math.abs(cx - bx) <= 1 and math.abs(cy - by) <= 1 then
+        sx, sy, n = sx + data[1], sy + data[2], n + 1
+      end
+    end
+    sx, sy = sx / n, sy / n
+    local center, distance
+    for _, data in ipairs(points) do
+      local dx, dy = data[1] - sx, data[2] - sy
+      local d = dx * dx + dy * dy
+      if not distance or d < distance then center, distance = data, d end
+    end
+
+    -- weitere Gebiete nur, wenn sie gegenueber dem ersten ins Gewicht fallen
+    if first and (n < 3 or n < first * 0.35) then break end
+    first = first or n
+
+    local rest, claimed = {}, 0
+    for _, data in ipairs(points) do
+      if math.abs(data[1] - center[1]) <= CLUSTER_CLAIM and math.abs(data[2] - center[2]) <= CLUSTER_CLAIM then
+        claimed = claimed + 1
+      else
+        insert(rest, data)
+      end
+    end
+    insert(clusters, { center[1] + 0.001, center[2] + 0.001, claimed })
+    points = rest
+  end
+
+  cache[cacheindex] = clusters
+  cache_count = cache_count + 1
+  return clusters
 end
 
 -- Detects if a non indexed table is empty
@@ -241,10 +279,10 @@ end
 -- nil out all other locale tables and let them be garbage collected
 for id, db in pairs(dbs) do
   for locale in pairs(pfDB.locales) do
-    -- Keep Russian quest text available as an optional translation on
+    -- Keep German quest text available as an optional translation on
     -- English-only Turtle clients. Other non-active locale tables are still
     -- discarded, so this does not retain full foreign item/NPC databases.
-    local keepTranslation = db == "quests" and locale == "ruRU"
+    local keepTranslation = db == "quests" and locale == "deDE"
     if pfDB[db][locale] and pfDB[db][locale] ~= pfDB[db]["loc"] and not keepTranslation then
       pfDB[db][locale] = nil
     end
@@ -457,7 +495,7 @@ if isempty(pfDB["quests"]["loc"]) then
     end
     DEFAULT_CHAT_FRAME:AddMessage(
       "|cffff5555 !! |cffffaaaa"
-        .. pfQuest_Loc["Wrong version of |cff33ffccpf|cffffffffQuest|cffffaaaa detected."]
+        .. pfQuest_Loc["Wrong version of Wegweiser|cffffaaaa detected."]
         .. "|cffff5555 !!"
     )
     DEFAULT_CHAT_FRAME:AddMessage(
@@ -1759,17 +1797,15 @@ function pfDatabase:SearchQuestID(id, meta, maps)
 
           local icon = pfQuest_config["clustermono"] == "1" and "_mono" or ""
 
+          local kind = "misc"
           if meta.item then
-            meta["x"], meta["y"], meta["priority"] = getcluster(data.coords, meta["quest"] .. hash .. map)
-            meta["texture"] = pfQuestConfig.path .. "\\img\\cluster_item" .. icon
-            pfMap:AddNode(meta, true)
+            kind = "item"
           elseif meta.spawntype and meta.spawntype == pfQuest_Loc["Unit"] and meta.spawn and not meta.itemreq then
-            meta["x"], meta["y"], meta["priority"] = getcluster(data.coords, meta["quest"] .. hash .. map)
-            meta["texture"] = pfQuestConfig.path .. "\\img\\cluster_mob" .. icon
-            pfMap:AddNode(meta, true)
-          else
-            meta["x"], meta["y"], meta["priority"] = getcluster(data.coords, meta["quest"] .. hash .. map)
-            meta["texture"] = pfQuestConfig.path .. "\\img\\cluster_misc" .. icon
+            kind = "mob"
+          end
+          meta["texture"] = pfQuestConfig.path .. "\\img\\cluster_" .. kind .. icon
+          for _, cluster in ipairs(getclusters(data.coords, meta["quest"] .. hash .. map)) do
+            meta["x"], meta["y"], meta["priority"] = cluster[1], cluster[2], cluster[3]
             pfMap:AddNode(meta, true)
           end
         end
@@ -2150,7 +2186,7 @@ end
 -- Helper function to add custom tracking node icons
 --   id: negative for objects, positive for units
 --   img: path to the image that is appended to root
---   root: optional, default: "Interface\\AddOns\\pfQuest"
+--   root: optional, default: "Interface\\AddOns\\Wegweiser"
 function pfDatabase:AddCustomIcon(id, img, root)
   if not id or not img then
     return
@@ -2562,7 +2598,7 @@ local function LoadCustomData(always)
       pfDB["items"]["loc"][id] = name
     end
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffccpf|cffffffffQuest: |cff33ffcc" .. icount .. "|cffffffff " .. pfQuest_Loc["custom items loaded."]
+      "Wegweiser: |cff33ffcc" .. icount .. "|cffffffff " .. pfQuest_Loc["custom items loaded."]
     )
   end
 end
@@ -2597,7 +2633,7 @@ end)
 pfServerScan:SetScript("OnShow", function()
   this.scanID = 1
   pfQuest_server["items"] = {}
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest: " .. pfQuest_Loc["Server scan started..."])
+  DEFAULT_CHAT_FRAME:AddMessage("Wegweiser: " .. pfQuest_Loc["Server scan started..."])
 end)
 
 local ignore, custom_id, custom_skip = {}, nil, nil
@@ -2679,7 +2715,7 @@ end
 function pfDatabase:QueryServer()
   -- break here on incompatible versions
   if not QueryQuestsCompleted then
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest: " .. pfQuest_Loc["Option is not available on your server."])
+    DEFAULT_CHAT_FRAME:AddMessage("Wegweiser: " .. pfQuest_Loc["Option is not available on your server."])
     return
   end
 

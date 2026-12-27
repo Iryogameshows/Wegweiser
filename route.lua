@@ -1,4 +1,4 @@
--- Performance: cache frequently-used globals
+if WW_Blocked then return end -- Performance: cache frequently-used globals
 local pairs = pairs
 local floor, ceil, sqrt, abs = math.floor, math.ceil, math.sqrt, math.abs
 local sin, cos, rad, pi = math.sin, math.cos, math.rad, math.pi
@@ -134,15 +134,15 @@ local function DrawLine(path, x, y, nx, ny, hl, minimap)
       end
 
       path[nline] = path[nline] or (minimap and pfMap.drawlayer or WorldMapButton.routes):CreateTexture(nil, "OVERLAY")
-      path[nline]:SetWidth(4)
-      path[nline]:SetHeight(4)
+      path[nline]:SetWidth(6)
+      path[nline]:SetHeight(6)
       path[nline]:SetTexture(pfQuestConfig.path .. "\\img\\route")
       if hl and minimap then
         path[nline]:SetVertexColor(0.6, 0.4, 0.2, 0.5)
       elseif hl then
         path[nline]:SetVertexColor(1, 0.8, 0.4, 1)
       else
-        path[nline]:SetVertexColor(0.6, 0.4, 0.2, 1)
+        path[nline]:SetVertexColor(0.75, 0.6, 0.4, 0.8)
       end
 
       path[nline]:ClearAllPoints()
@@ -189,9 +189,6 @@ pfQuest.route.Clear = function(self)
   ClearPath(objectivepath)
   ClearPath(playerpath)
   ClearPath(mplayerpath)
-  if self.arrow then
-    self.arrow:Hide()
-  end
 end
 
 pfQuest.route.AddPoint = function(self, tbl)
@@ -236,46 +233,6 @@ pfQuest.route.UpdateDistances = function(self)
   return true
 end
 
-local targetTitle, targetCluster, targetLayer, targetTexture = nil, nil, nil, nil
-pfQuest.route.SetTarget = function(node, default)
-  if
-    node
-    and (
-      node.title ~= targetTitle
-      or node.cluster ~= targetCluster
-      or node.layer ~= targetLayer
-      or node.texture ~= targetTexture
-    )
-  then
-    pfMap.queue_update = true
-  end
-
-  targetTitle = node and node.title or nil
-  targetCluster = node and node.cluster or nil
-  targetLayer = node and node.layer or nil
-  targetTexture = node and node.texture or nil
-  -- An explicit target owns the arrow until it is cleared. If that target is
-  -- not present in the current map's route points, do not silently fall back
-  -- to the nearest quest objective.
-  pfQuest.route.targetMissing = node and true or nil
-  pfQuest.route.recalculate = true
-end
-
-pfQuest.route.IsTarget = function(node)
-  if node then
-    if
-      targetTitle
-      and targetTitle == node.title
-      and targetCluster == node.cluster
-      and targetLayer == node.layer
-      and targetTexture == node.texture
-    then
-      return true
-    end
-  end
-  return nil
-end
-
 local lastpos, completed = 0, 0
 local function TargetKey(data)
   if not data then return nil end
@@ -283,6 +240,11 @@ local function TargetKey(data)
   return tostring(data[1]) .. ":" .. tostring(data[2]) .. ":" .. tostring(node and (node.title or node.spawn) or "")
 end
 local function sortfunc(a, b)
+  -- Im Menue uebersprungene Quests kommen im Automatikbetrieb zuletzt.
+  local askip, bskip = pfQuest.route:IsSkipped(a[3]), pfQuest.route:IsSkipped(b[3])
+  if askip ~= bskip then
+    return bskip and true or false
+  end
   -- Distances are rounded to two decimals, so ties are common.  UpdateNodes
   -- rebuilds its list through pairs(), whose order is undefined; without a
   -- deterministic tie-breaker the first route target can flip every refresh.
@@ -331,9 +293,24 @@ pfQuest.route:SetScript("OnUpdate", function()
   -- update distances to player
   this:UpdateDistances()
 
+  -- Gewaehltes Ziel neu bestimmen (naechste Stelle dieser Quest).
+  this:UpdateTarget()
+
+  -- Automatik: beim Laufen auf ein deutlich naeheres Ziel wechseln. Der
+  -- Abstand verhindert, dass zwei aehnlich nahe Ziele staendig tauschen.
+  if not this.target and pfQuest_config["arrowswitch"] ~= "0" and this.coords[1] and this.coords[1][4] then
+    local current = this.coords[1][4]
+    for _, data in ipairs(this.coords) do
+      if data[4] and data[4] + this.SwitchMargin(current) < current and not this:IsSkipped(data[3]) then
+        this.recalculate = true
+        break
+      end
+    end
+  end
+
   -- Keep a single raw party-objective route point, but choose it on every
   -- movement tick, mirroring pfQuest-HDB's route.lua.
-  if not targetTitle and this.rawObjectiveCandidates then
+  if not this.target and this.rawObjectiveCandidates then
     local nearest, nearestDistance
     for _, candidate in ipairs(this.rawObjectiveCandidates) do
       local dx, dy = (xplayer * 100 - candidate[1]) * 1.5, yplayer * 100 - candidate[2]
@@ -364,7 +341,7 @@ pfQuest.route:SetScript("OnUpdate", function()
     -- Map-position updates have slight jitter. Keep the current automatic
     -- target while it remains close to the best candidate, otherwise two
     -- nearby objectives can continuously trade places and redraw the route.
-    if not targetTitle and automaticTargetKey and this.coords[1] then
+    if not this.target and automaticTargetKey and this.coords[1] then
       local previousIndex
       for id, data in ipairs(this.coords) do
         if TargetKey(data) == automaticTargetKey then
@@ -374,66 +351,39 @@ pfQuest.route:SetScript("OnUpdate", function()
       end
       if previousIndex and previousIndex > 1 then
         local previous = this.coords[previousIndex]
-        if previous[4] and this.coords[1][4] and previous[4] <= this.coords[1][4] + 0.5 then
+        if previous[4] and this.coords[1][4] and not this:IsSkipped(previous[3])
+          and previous[4] <= this.coords[1][4] + this.SwitchMargin(previous[4]) then
           table.remove(this.coords, previousIndex)
           table.insert(this.coords, 1, previous)
         end
       end
     end
 
-    -- order list on custom targets
-    if targetTitle and this.coords[1] and not pfQuest.route.IsTarget(this.coords[1][3]) then
-      local target = nil
-
-      -- check for the old index of the target
-      for id, data in ipairs(this.coords) do
-        if pfQuest.route.IsTarget(data[3]) then
-          target = id
-          break
-        end
-      end
-
-      -- rearrange coordinates
-      if target then
-        local tmp = {}
-        table.insert(tmp, this.coords[target])
-
-        for id, data in ipairs(this.coords) do
-          if id ~= target then
-            table.insert(tmp, this.coords[id])
-          end
-        end
-
-        this.coords = tmp
+    -- Das gewaehlte Ziel steht immer vorn. Liegt es nicht auf der gerade
+    -- angezeigten Karte, wird keine Wegstrecke gezeichnet; der Pfeil selbst
+    -- arbeitet unabhaengig davon (arrow.lua).
+    for index = table.getn(this.coords), 1, -1 do
+      if this.coords[index][6] then table.remove(this.coords, index) end
+    end
+    this.targetMissing = nil
+    if this.target then
+      local entry = this.resolved and this.resolved.entry
+      if entry and entry.map == this:GetDisplayedMap() then
+        table.insert(this.coords, 1, { entry[1], entry[2], entry[3], this.resolved.units or 0, nil, true })
+      else
+        this.targetMissing = true
       end
     end
 
-    -- SetTarget is also used by waypoint addons. Keep an explicit selection
-    -- authoritative: while its node is unavailable on the current map, the
-    -- route and arrow stay hidden instead of switching to an unrelated quest.
-    this.targetMissing = targetTitle and
-      (not this.coords[1] or not pfQuest.route.IsTarget(this.coords[1][3])) or nil
-
-    automaticTargetKey = not targetTitle and TargetKey(this.coords[1]) or nil
+    automaticTargetKey = not this.target and TargetKey(this.coords[1]) or nil
 
     this.recalculate = nil
   end
 
-  -- show arrow when route exists and is stable
-  if
-    not wrongmap
-    and not this.targetMissing
-    and this.coords[1]
-    and this.coords[1][4]
-    and not this.arrow:IsShown()
-    and pfQuest_config["arrow"] == "1"
-    and GetTime() > completed + 1
-  then
-    this.arrow:Show()
-  end
-
   -- abort without any nodes or distances
-  if this.targetMissing or not this.coords[1] or not this.coords[1][4] or pfQuest_config["routes"] == "0" then
+  if this.targetMissing or not this.coords[1] or not this.coords[1][4] or pfQuest_config["routes"] == "0"
+    or (not this.target and this:IsSkipped(this.coords[1][3])) then
+    this.firstnode = nil
     ClearPath(objectivepath)
     ClearPath(playerpath)
     ClearPath(mplayerpath)
@@ -521,188 +471,3 @@ pfQuest.route.drawlayer:SetAllPoints()
 
 WorldMapButton.routes = CreateFrame("Frame", "pfQuestRouteDisplay", pfQuest.route.drawlayer)
 WorldMapButton.routes:SetAllPoints()
-
-pfQuest.route.arrow = CreateFrame("Frame", "pfQuestRouteArrow", UIParent)
-pfQuest.route.arrow:SetPoint("CENTER", 0, -100)
-pfQuest.route.arrow:SetWidth(48)
-pfQuest.route.arrow:SetHeight(36)
-pfQuest.route.arrow:SetClampedToScreen(true)
-pfQuest.route.arrow:SetMovable(true)
-pfQuest.route.arrow:EnableMouse(true)
-pfQuest.route.arrow:RegisterForDrag("LeftButton")
-pfQuest.route.arrow:SetScript("OnDragStart", function()
-  if IsShiftKeyDown() then
-    this:StartMoving()
-  end
-end)
-
-pfQuest.route.arrow:SetScript("OnDragStop", function()
-  this:StopMovingOrSizing()
-end)
-
-local invalid, lasttarget
-local xplayer, yplayer, wrongmap
-local xDelta, yDelta, dir, angle
-local player, perc, column, row, xstart, ystart, xend, yend
-local area, alpha, texalpha, color
-local defcolor = "|cffffcc00"
-local r, g, b
-
-pfQuest.route.arrow:SetScript("OnUpdate", function()
-  -- abort if the frame is not initialized yet
-  if not this.parent then
-    return
-  end
-
-  -- A disabled arrow must stop before any position, texture, or model work.
-  -- This also makes configuration changes take effect immediately instead of
-  -- waiting for the invalid-route debounce below.
-  if pfQuest_config["arrow"] ~= "1" then
-    invalid = nil
-    this:Hide()
-    return
-  end
-
-  -- Route coordinates update at 20 Hz. Updating the visual arrow more often
-  -- only repeats the same calculations and creates garbage every render frame.
-  if (this.tick or 0) > GetTime() then
-    return
-  end
-  this.tick = GetTime() + 0.05
-
-  xplayer, yplayer = GetPlayerMapPosition("player")
-  wrongmap = xplayer == 0 and yplayer == 0 and true or nil
-  target = not this.parent.targetMissing and this.parent.coords and this.parent.coords[1]
-    and this.parent.coords[1][4] and this.parent.coords[1] or nil
-
-  -- disable arrow on invalid map/route
-  if not target or wrongmap then
-    if invalid and invalid < GetTime() then
-      this:Hide()
-    elseif not invalid then
-      invalid = GetTime() + 1
-    end
-
-    return
-  else
-    invalid = nil
-  end
-
-  -- arrow positioning stolen from TomTomVanilla.
-  -- all credits to the original authors:
-  -- https://github.com/cralor/TomTomVanilla
-  xDelta = (target[1] - xplayer * 100) * 1.5
-  yDelta = (target[2] - yplayer * 100)
-  dir = atan2(xDelta, -yDelta)
-  dir = dir > 0 and (math.pi * 2) - dir or -dir
-  if dir < 0 then
-    dir = dir + 360
-  end
-  angle = math.rad(dir)
-
-  player = pfQuestCompat.GetPlayerFacing()
-  angle = angle - player
-  perc = math.abs(((math.pi - math.abs(angle)) / math.pi))
-  r, g, b = pfUI.api.GetColorGradient(floor(perc * 100) / 100)
-  cell = modulo(floor(angle / (math.pi * 2) * 108 + 0.5), 108)
-  column = modulo(cell, 9)
-  row = floor(cell / 9)
-  xstart = (column * 56) / 512
-  ystart = (row * 42) / 512
-  xend = ((column + 1) * 56) / 512
-  yend = ((row + 1) * 42) / 512
-
-  -- guess area based on node count
-  area = target[3].priority and target[3].priority or 1
-  area = max(1, area)
-  area = min(20, area)
-  area = (area / 10) + 1
-
-  alpha = target[4] - area
-  alpha = alpha > 1 and 1 or alpha
-  alpha = alpha < 0.5 and 0.5 or alpha
-
-  texalpha = (1 - alpha) * 2
-  texalpha = texalpha > 1 and 1 or texalpha
-  texalpha = texalpha < 0 and 0 or texalpha
-
-  r, g, b = r + texalpha, g + texalpha, b + texalpha
-
-  -- update arrow
-  this.model:SetTexCoord(xstart, xend, ystart, yend)
-  this.model:SetVertexColor(r, g, b)
-
-  -- recalculate values on target change
-  if target ~= lasttarget then
-    -- calculate difficulty color
-    color = defcolor
-    if tonumber(target[3]["qlvl"]) then
-      color = pfMap:HexDifficultyColor(tonumber(target[3]["qlvl"]))
-    end
-
-    -- update node texture
-    if target[3].texture then
-      this.texture:SetTexture(target[3].texture)
-
-      if target[3].vertex and (target[3].vertex[1] > 0 or target[3].vertex[2] > 0 or target[3].vertex[3] > 0) then
-        this.texture:SetVertexColor(unpack(target[3].vertex))
-      else
-        this.texture:SetVertexColor(1, 1, 1, 1)
-      end
-    else
-      this.texture:SetTexture(pfQuestConfig.path .. "\\img\\node")
-      this.texture:SetVertexColor(pfMap.str2rgb(target[3].title))
-    end
-
-    -- update arrow texts
-    local level = target[3].qlvl and "[" .. target[3].qlvl .. "] " or ""
-    this.title:SetText(color .. level .. target[3].title .. "|r")
-    local desc = target[3].description or ""
-    if not pfUI or not pfUI.uf then
-      this.description:SetTextColor(1, 0.9, 0.7, 1)
-      desc = string.gsub(desc, "ff33ffcc", "ffffffff")
-    end
-    this.description:SetText(desc .. "|r.")
-  end
-
-  -- only refresh distance text on change
-  local distance = floor(target[4] * 10) / 10
-  if distance ~= this.distance.number then
-    this.distance:SetText("|cffaaaaaa" .. pfQuest_Loc["Distance"] .. ": " .. string.format("%.1f", distance))
-    this.distance.number = distance
-  end
-
-  -- update transparencies
-  this.texture:SetAlpha(texalpha)
-  this.model:SetAlpha(alpha)
-end)
-
-pfQuest.route.arrow.texture = pfQuest.route.arrow:CreateTexture("pfQuestRouteNodeTexture", "OVERLAY")
-pfQuest.route.arrow.texture:SetWidth(28)
-pfQuest.route.arrow.texture:SetHeight(28)
-pfQuest.route.arrow.texture:SetPoint("BOTTOM", 0, 0)
-
-pfQuest.route.arrow.model = pfQuest.route.arrow:CreateTexture("pfQuestRouteArrow", "MEDIUM")
-pfQuest.route.arrow.model:SetTexture(pfQuestConfig.path .. "\\img\\arrow")
-pfQuest.route.arrow.model:SetTexCoord(0, 0, 0.109375, 0.08203125)
-pfQuest.route.arrow.model:SetAllPoints()
-
-pfQuest.route.arrow.title = pfQuest.route.arrow:CreateFontString("pfQuestRouteText", "HIGH", "GameFontWhite")
-pfQuest.route.arrow.title:SetPoint("TOP", pfQuest.route.arrow.model, "BOTTOM", 0, -10)
-pfQuest.route.arrow.title:SetFont(pfUI.font_default, pfUI_config.global.font_size + 1, "OUTLINE")
-pfQuest.route.arrow.title:SetTextColor(1, 0.8, 0)
-pfQuest.route.arrow.title:SetJustifyH("CENTER")
-
-pfQuest.route.arrow.description = pfQuest.route.arrow:CreateFontString("pfQuestRouteText", "HIGH", "GameFontWhite")
-pfQuest.route.arrow.description:SetPoint("TOP", pfQuest.route.arrow.title, "BOTTOM", 0, -2)
-pfQuest.route.arrow.description:SetFont(pfUI.font_default, pfUI_config.global.font_size, "OUTLINE")
-pfQuest.route.arrow.description:SetTextColor(1, 1, 1)
-pfQuest.route.arrow.description:SetJustifyH("CENTER")
-
-pfQuest.route.arrow.distance = pfQuest.route.arrow:CreateFontString("pfQuestRouteDistance", "HIGH", "GameFontWhite")
-pfQuest.route.arrow.distance:SetPoint("TOP", pfQuest.route.arrow.description, "BOTTOM", 0, -2)
-pfQuest.route.arrow.distance:SetFont(pfUI.font_default, pfUI_config.global.font_size - 1, "OUTLINE")
-pfQuest.route.arrow.distance:SetTextColor(0.8, 0.8, 0.8)
-pfQuest.route.arrow.distance:SetJustifyH("CENTER")
-
-pfQuest.route.arrow.parent = pfQuest.route

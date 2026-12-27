@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 
 -- Performance: cache frequently-used globals
@@ -8,52 +8,54 @@ local type = type
 local format = string.format
 
 SLASH_PFDB1, SLASH_PFDB2, SLASH_PFDB3, SLASH_PFDB4 = "/db", "/shagu", "/pfquest", "/pfdb"
+SLASH_PFDB5, SLASH_PFDB6 = "/ww", "/wegweiser"
 SlashCmdList["PFDB"] = function(input, editbox)
   local params = {}
   local meta = { ["addon"] = "PFDB" }
 
   if input == "" or input == nil then
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest (v" .. pfQuestConfig.version .. "):")
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff lock |cffcccccc - " .. pfQuest_Loc["Lock map tracker"])
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff tracker |cffcccccc - " .. pfQuest_Loc["Show map tracker"])
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff journal |cffcccccc - " .. pfQuest_Loc["Show quest journal"])
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff arrow |cffcccccc - " .. pfQuest_Loc["Show quest arrow"])
+    DEFAULT_CHAT_FRAME:AddMessage("Wegweiser (v" .. pfQuestConfig.version .. "):")
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff lock |cffcccccc - " .. pfQuest_Loc["Lock map tracker"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff tracker |cffcccccc - " .. pfQuest_Loc["Show map tracker"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff journal |cffcccccc - " .. pfQuest_Loc["Show quest journal"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff arrow |cffcccccc - " .. pfQuest_Loc["Show or hide the arrow"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff arrow next|prev|auto|<quest> |cffcccccc - " .. pfQuest_Loc["Choose the quest the arrow follows"])
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff show |cffcccccc - " .. pfQuest_Loc["Show database interface"]
+      "|cff33ffcc/ww|cffffffff show |cffcccccc - " .. pfQuest_Loc["Show database interface"]
     )
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff config |cffcccccc - " .. pfQuest_Loc["Show configuration interface"]
+      "|cff33ffcc/ww|cffffffff config |cffcccccc - " .. pfQuest_Loc["Show configuration interface"]
     )
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff locale |cffcccccc - " .. pfQuest_Loc["Display addon locales"]
+      "|cff33ffcc/ww|cffffffff locale |cffcccccc - " .. pfQuest_Loc["Display addon locales"]
     )
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff track <list>|cffcccccc - " .. pfQuest_Loc["Show available tracking lists"]
+      "|cff33ffcc/ww|cffffffff track <list>|cffcccccc - " .. pfQuest_Loc["Show available tracking lists"]
     )
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff unit <unit> |cffcccccc - " .. pfQuest_Loc["Search unit"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff unit <unit> |cffcccccc - " .. pfQuest_Loc["Search unit"])
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff object <gameobject> |cffcccccc - " .. pfQuest_Loc["Search object"]
+      "|cff33ffcc/ww|cffffffff object <gameobject> |cffcccccc - " .. pfQuest_Loc["Search object"]
     )
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff item <item> |cffcccccc - " .. pfQuest_Loc["Search loot"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff item <item> |cffcccccc - " .. pfQuest_Loc["Search loot"])
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff vendor <item> |cffcccccc - " .. pfQuest_Loc["Search item vendors"]
-    )
-    DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff quest <questname> |cffcccccc - " .. pfQuest_Loc["Show specific quest"]
+      "|cff33ffcc/ww|cffffffff vendor <item> |cffcccccc - " .. pfQuest_Loc["Search item vendors"]
     )
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff quests |cffcccccc - " .. pfQuest_Loc["Show all quests on map"]
-    )
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff clean |cffcccccc - " .. pfQuest_Loc["Clean Map"])
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff reset |cffcccccc - " .. pfQuest_Loc["Reset Map"])
-    DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff scan |cffcccccc - " .. pfQuest_Loc["Scan the server for custom items"]
+      "|cff33ffcc/ww|cffffffff quest <questname> |cffcccccc - " .. pfQuest_Loc["Show specific quest"]
     )
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffcc/db|cffffffff query |cffcccccc - " .. pfQuest_Loc["Query the server for completed quests"]
+      "|cff33ffcc/ww|cffffffff quests |cffcccccc - " .. pfQuest_Loc["Show all quests on map"]
     )
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff version |cffcccccc - " .. pfQuest_Loc["Show loaded pfQuest versions"])
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/db|cffffffff api |cffcccccc - " .. pfQuest_Loc["Show optional API support"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff clean |cffcccccc - " .. pfQuest_Loc["Clean Map"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff reset |cffcccccc - " .. pfQuest_Loc["Reset Map"])
+    DEFAULT_CHAT_FRAME:AddMessage(
+      "|cff33ffcc/ww|cffffffff scan |cffcccccc - " .. pfQuest_Loc["Scan the server for custom items"]
+    )
+    DEFAULT_CHAT_FRAME:AddMessage(
+      "|cff33ffcc/ww|cffffffff query |cffcccccc - " .. pfQuest_Loc["Query the server for completed quests"]
+    )
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff version |cffcccccc - " .. pfQuest_Loc["Show loaded pfQuest versions"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff api |cffcccccc - " .. pfQuest_Loc["Show optional API support"])
     return
   end
 
@@ -76,11 +78,11 @@ SlashCmdList["PFDB"] = function(input, editbox)
 
   -- argument: version
   if arg1 == "version" then
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest base: |cff66ccffv" .. tostring(pfQuestConfig.version or "unknown") .. "|r")
+    DEFAULT_CHAT_FRAME:AddMessage("Wegweiser: |cff66ccffv" .. tostring(pfQuestConfig.version or "unknown") .. "|r")
 
     if pfDB and pfDB["quests"] and pfDB["quests"]["data-turtle"] then
-      local turtleVersion = GetAddOnMetadata("pfQuest-turtle", "Version") or "unknown"
-      DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest Turtle: |cff66ccffv" .. tostring(turtleVersion) .. "|r")
+      local turtleVersion = GetAddOnMetadata("Wegweiser", "X-Database") or "unknown"
+      DEFAULT_CHAT_FRAME:AddMessage("Database: |cff66ccffv" .. tostring(turtleVersion) .. "|r")
     end
     return
   end
@@ -89,7 +91,7 @@ SlashCmdList["PFDB"] = function(input, editbox)
   if arg1 == "api" then
     local optional = pfQuestCompat.optional or {}
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffccpf|cffffffffQuest optional APIs: ClassicAPI=" .. tostring(optional.classicapi and true or false)
+      "Wegweiser optional APIs: ClassicAPI=" .. tostring(optional.classicapi and true or false)
       .. " (nameplates=" .. tostring(optional.nameplates and true or false) .. ")"
       .. ", HearthDB=" .. tostring(optional.hearthdb and true or false)
     )
@@ -100,7 +102,7 @@ SlashCmdList["PFDB"] = function(input, editbox)
   if arg1 == "debug" then
     pfQuest_config.debug = not pfQuest_config.debug
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffccpf|cffffffffQuest Debug Mode: " .. (pfQuest_config.debug and "|cff33ff33ON" or "|cffff3333OFF")
+      "Wegweiser Debug Mode: " .. (pfQuest_config.debug and "|cff33ff33ON" or "|cffff3333OFF")
     )
     pfQuest:Debug("Debug Mode Changed")
     return
@@ -334,16 +336,22 @@ SlashCmdList["PFDB"] = function(input, editbox)
   -- argument: tracker
   if arg1 == "tracker" then
     if pfQuest.tracker then
-      pfQuest.tracker:Show()
+      if pfQuest.tracker:IsShown() then
+        pfQuest_config["showtracker"] = "0"
+        pfQuest.tracker:Hide()
+      else
+        pfQuest_config["showtracker"] = "1"
+        pfQuest.tracker:Show()
+      end
     end
     return
   end
 
   -- argument: lock
   if arg1 == "lock" then
-    pfQuest_config.lock = not pfQuest_config.lock
+    pfQuest_config["trackerlock"] = pfQuest_config["trackerlock"] == "1" and "0" or "1"
     DEFAULT_CHAT_FRAME:AddMessage(
-      "|cff33ffccpf|cffffffffQuest Tracker: " .. (pfQuest_config.lock and "Locked" or "Unlocked")
+      "Wegweiser Tracker: " .. (pfQuest_config["trackerlock"] == "1" and "Locked" or "Unlocked")
     )
     return
   end
@@ -358,6 +366,16 @@ SlashCmdList["PFDB"] = function(input, editbox)
 
   -- argument: arrow
   if arg1 == "arrow" then
+    if arg2 == "next" or arg2 == "prev" then
+      pfQuest.route:Cycle(arg2 == "next" and 1 or -1)
+      return
+    elseif arg2 == "auto" or arg2 == "nearest" then
+      pfQuest.route:ClearTarget()
+      return
+    elseif arg2 ~= "" then
+      pfQuest.route:SelectByName(arg2)
+      return
+    end
     if pfQuest_config["arrow"] == "1" then
       pfQuest_config["arrow"] = "0"
       pfQuest.route.arrow:Hide()

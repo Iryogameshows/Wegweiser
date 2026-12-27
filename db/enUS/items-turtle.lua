@@ -1,4 +1,4 @@
-pfDB["items"]["enUS-turtle"] = {
+if WW_Blocked then return end pfDB["items"]["enUS-turtle"] = {
   [1] = "Spring White Rabbit Headband",
   [2] = "Ebon Gryphon",
   [3] = "Snowy Gryphon",

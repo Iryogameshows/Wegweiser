@@ -1,12 +1,12 @@
-local questObjectives = {}
+if WW_Blocked then return end local questObjectives = {}
 local nameplateFrames = {}
 local iconFrames = {}
 local unusedIconFrames = {}
 local frameCount = 0
 
 local ICON_SIZE = 16
-local SWORD_ICON = "Interface\\AddOns\\pfQuest-turtle\\img\\slay"
-local BAG_ICON = "Interface\\AddOns\\pfQuest-turtle\\img\\loot"
+local SWORD_ICON = "Interface\\AddOns\\Wegweiser\\img\\slay"
+local BAG_ICON = "Interface\\AddOns\\Wegweiser\\img\\loot"
 local NAMEPLATE_BORDER = "Interface\\Tooltips\\Nameplate-Border"
 local NAME_REGION_INDEX = 3
 
@@ -618,7 +618,7 @@ InitializeNameplates()
 SLASH_PFQUESTNP1 = "/pfqnp"
 SlashCmdList["PFQUESTNP"] = function(msg)
     if msg == "debug" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle Nameplates Debug:|r")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser Nameplates Debug:|r")
         DEFAULT_CHAT_FRAME:AddMessage("Enabled: " .. tostring(pfQuest_config and pfQuest_config["nameplatesEnabled"] == "1"))
         DEFAULT_CHAT_FRAME:AddMessage("Watcher running: " .. tostring(ticker ~= nil))
         DEFAULT_CHAT_FRAME:AddMessage("pfDB exists: " .. tostring(pfDB ~= nil))
@@ -643,7 +643,7 @@ SlashCmdList["PFQUESTNP"] = function(msg)
             DEFAULT_CHAT_FRAME:AddMessage("|cffff0000No quest objectives found!|r")
         end
     elseif msg == "scan" then
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle:|r Manually scanning quest objectives...")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser:|r Manually scanning quest objectives...")
         ScanQuestObjectives()
         UpdateAllNameplates()
         DEFAULT_CHAT_FRAME:AddMessage("Done! Run |cffffcc00/pfqnp debug|r to see results")
@@ -660,7 +660,7 @@ SlashCmdList["PFQUESTNP"] = function(msg)
             end
 
             if not frame then return end
-            DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle:|r Inspecting frame under mouse (walked up " .. depth .. " parent(s))")
+            DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser:|r Inspecting frame under mouse (walked up " .. depth .. " parent(s))")
             DEFAULT_CHAT_FRAME:AddMessage("  Name: " .. tostring(frame:GetName()))
             DEFAULT_CHAT_FRAME:AddMessage("  ObjectType: " .. tostring(frame:GetObjectType()))
             DEFAULT_CHAT_FRAME:AddMessage("  Parent is WorldFrame: " .. tostring(frame:GetParent() == WorldFrame))
@@ -732,7 +732,7 @@ SlashCmdList["PFQUESTNP"] = function(msg)
         pfQuest_config["nameplatesEnabled"] = "1"
         StartNameplateWatcher()
         UpdateAllNameplates()
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle:|r Nameplate icons enabled")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser:|r Nameplate icons enabled")
     elseif msg == "off" then
         if not pfQuest_config then pfQuest_config = {} end
         pfQuest_config["nameplatesEnabled"] = "0"
@@ -740,9 +740,9 @@ SlashCmdList["PFQUESTNP"] = function(msg)
         for frame in pairs(iconFrames) do
             RemoveIconFrame(frame)
         end
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle:|r Nameplate icons disabled")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser:|r Nameplate icons disabled")
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpfQuest-turtle Nameplates:|r")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser Nameplates:|r")
         DEFAULT_CHAT_FRAME:AddMessage("Commands: |cffffcc00/pfqnp debug|r, |cffffcc00/pfqnp scan|r, |cffffcc00/pfqnp inspect|r (hover a nameplate first), |cffffcc00/pfqnp on|r, |cffffcc00/pfqnp off|r")
         DEFAULT_CHAT_FRAME:AddMessage("Adjust icon size/position under pfQuest config -> Nameplates")
     end

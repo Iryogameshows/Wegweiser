@@ -1,4 +1,4 @@
-pfDB["units"]["data-turtle"] = {
+if WW_Blocked then return end pfDB["units"]["data-turtle"] = {
   [3] = {
     ["coords"] = {
       [1] = { 23.8, 39.2, 10, 300 },

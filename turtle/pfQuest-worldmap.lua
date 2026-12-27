@@ -1,4 +1,4 @@
-local original_UpdateNodes = pfMap.UpdateNodes
+if WW_Blocked then return end local original_UpdateNodes = pfMap.UpdateNodes
 local original_UpdateNode = pfMap.UpdateNode
 
 local continentPins = {}
@@ -427,13 +427,34 @@ local function ZoneToContinent(x, y, zoneID, continent)
     return WorldToContinent(worldX, worldY, continent)
 end
 
+-- Weltkoordinaten in Yards, damit sich Ziele ueber Zonengrenzen hinweg
+-- vergleichen lassen (targets.lua).
+function pfMap:GetWorldPosition(zoneID, x, y)
+    local continent = GetZoneContinent(zoneID)
+    if not continent then return nil end
+    local worldX, worldY = ZoneToWorld(x, y, zoneID)
+    if not worldX then
+        -- Zonen ohne echte Weltkoordinaten: ueber ihre Lage auf der
+        -- Kontinentkarte, die Entfernung ist dann nur ungefaehr
+        local cx, cy = ZoneToContinent(x, y, zoneID, continent)
+        local data = mapData[continent == 1 and 1414 or 1415]
+        if not cx or not data then return nil end
+        worldX, worldY = data[3] - cx * data[1], data[4] - cy * data[2]
+    end
+    return continent, worldX, worldY
+end
+
 local function NodeAnimate(self, max)
     return
 end
 
 local inverseMapScale = 1.0
 local function ResizeContinentNode(frame)
-    if not frame.icon then
+    if not frame.continentPin then
+        -- Zonenkarte: eigene Groessen je Markerart (map.lua). Frueher bekamen
+        -- hier alle Marker die Kontinentgroesse, auch Abgaben und Sammelsymbole.
+        frame.defsize = pfMap:GetPinSize(frame) * inverseMapScale
+    elseif not frame.icon then
         frame.defsize = tonumber(pfQuest_config["continentNodeSize"]) or 12
         frame.defsize = frame.defsize * inverseMapScale
     else
@@ -442,8 +463,7 @@ local function ResizeContinentNode(frame)
     end
     frame:SetWidth(frame.defsize)
     frame:SetHeight(frame.defsize)
-    frame.hl:SetWidth(frame.defsize)
-    frame.hl:SetHeight(frame.defsize)
+    pfMap:SizePinRings(frame)
 end
 
 local lastResize = 0
@@ -590,9 +610,8 @@ local function CreateContinentPin(index)
         pin.pic:SetPoint("TOPLEFT", pin, "TOPLEFT", 1, -1)
         pin.pic:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", -1, 1)
         pin.hl = pin:CreateTexture(nil, "OVERLAY")
-        pin.hl:SetTexture(pfQuestConfig.path .. "\\img\\track")
-        pin.hl:SetPoint("TOPLEFT", pin, "TOPLEFT", -5, 5)
-        pin.hl:Hide()
+        pin.continentPin = true
+        pfMap:AddPinRings(pin)
         pin.defalpha, pin.Animate, pin.dt = 1, NodeAnimate, 0
         continentPins[index] = pin
     end
@@ -696,6 +715,7 @@ local function PlaceCityPinsOnParentMap(parentID, pinCount)
                             local pin = CreateContinentPin(pinCount)
                             pin.node = node
                             pin.sourceZone = cityID
+                            pin.mapid, pin.mapcoord = cityID, coords
                             pfMap:UpdateNode(pin, node, nil, nil, nil)
                             pin:ClearAllPoints()
                             pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", parentX * WorldMapButton:GetWidth(), -parentY * WorldMapButton:GetHeight())
@@ -1023,6 +1043,7 @@ local function PlaceContinentPins(continent, layout, pinCount, playerLevel, proc
                                         pin.node = node
                                         pin.sourceContinent = continent
                                         pin.sourceZone = zID
+                                        pin.mapid, pin.mapcoord = zID, coords
 
                                         pfMap:UpdateNode(pin, node, nil, nil, nil)
 
@@ -1234,8 +1255,8 @@ local function ExtendPfQuestConfig()
     table.insert(pfQuest_defconfig, { text = "Continent Map", type = "header", page = "map" })
     table.insert(pfQuest_defconfig, { text = "Display Continent Pins", default = "1", type = "checkbox", config = "continentPins" })
     table.insert(pfQuest_defconfig, { text = "Require Ctrl+Click for Continent Pin Interaction", default = "1", type = "checkbox", config = "continentClickThrough" })
-    table.insert(pfQuest_defconfig, { text = "Continent Node Size", default = "12", type = "text", config = "continentNodeSize" })
-    table.insert(pfQuest_defconfig, { text = "Continent Utility Node Size", default = "14", type = "text", config = "continentUtilityNodeSize" })
+    table.insert(pfQuest_defconfig, { text = "Continent Node Size", default = "12", type = "number", config = "continentNodeSize", min = 6, max = 30, step = 1 })
+    table.insert(pfQuest_defconfig, { text = "Continent Utility Node Size", default = "14", type = "number", config = "continentUtilityNodeSize", min = 6, max = 30, step = 1 })
 
     table.insert(pfQuest_defconfig, { text = "Quest Filters", type = "header", page = "map" })
     table.insert(pfQuest_defconfig, { text = "Hide Chicken Quests (CLUCK!)", default = "1", type = "checkbox", config = "hideChickenQuests", tooltip = "CLUCK! is marked repeatable. To show it, also enable Display Repeatable Quests. Level and quest requirements still apply." })

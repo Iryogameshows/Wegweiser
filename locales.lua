@@ -1,4 +1,4 @@
-local locales = {
+if WW_Blocked then return end local locales = {
   ["ptBR"] = {
     ["Alliance"] = "Aliança",
     ["All Quests"] = "Todas as Missões",

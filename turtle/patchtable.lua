@@ -1,4 +1,4 @@
--- Initialize all static variables
+if WW_Blocked then return end -- Initialize all static variables
 local loc = GetLocale()
 local dbs = { "items", "quests", "quests-itemreq", "objects", "units", "zones", "professions", "areatrigger", "refloot" }
 local noloc = { "items", "quests", "objects", "units" }
@@ -178,7 +178,7 @@ query:SetScript("OnHide", function()
   local count = 0
   for qid in pairs(this.history) do count = count + 1 end
 
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: A total of " .. count .. " quests have been marked as completed.")
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: A total of " .. count .. " quests have been marked as completed.")
 
   pfQuest_history = this.history
   this.history = nil
@@ -191,7 +191,7 @@ query:SetScript("OnUpdate", function()
 end)
 
 function pfDatabase:QueryServer()
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Receiving quest data from server...")
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Receiving quest data from server...")
   query:Show()
 end
 
@@ -692,7 +692,7 @@ end
 -- Override NodeEnter to show custom tooltips for ITEM_START nodes
 local originalNodeEnter = pfMap.NodeEnter
 local function AddConfiguredClickModifier(text, tooltip)
-  if pfQuest_config["continentClickThrough"] == "1" and tooltip == WorldMapTooltip then
+  if this.clickThrough and tooltip == WorldMapTooltip then
     text = string.gsub(text, "<Shift>%-Click", "<Ctrl>%-<Shift>%-Click")
     text = string.gsub(text, "Remove Nodes", "Hide Nodes")
     text = string.gsub(text, "<Alt>%-Click", "<Ctrl>%-<Alt>%-Click")
@@ -703,7 +703,7 @@ local function AddConfiguredClickModifier(text, tooltip)
 end
 
 local function AddWorldMapHideHint(tooltip)
-  if pfQuest_config["continentClickThrough"] == "1" and tooltip == WorldMapTooltip then
+  if this.clickThrough and tooltip == WorldMapTooltip then
     tooltip:AddLine(pfQuest_Loc["<Ctrl>-<Shift>-Click To Hide Nodes"], .6, .6, .6)
   end
 end
@@ -810,7 +810,7 @@ pfMap.NodeEnter = function()
           and string.gsub(pfQuest_Loc["Use <Shift>-Click To Mark Quest As Done"], "^Use ", "")
           or string.gsub(pfQuest_Loc["Use <Shift>-Click To Remove Nodes"], "^Use ", "")
       elseif not this.texture then
-        text = pfQuest_Loc["Click Node To Change Color"]
+        text = pfQuest_Loc["Click To Point The Arrow Here"]
       elseif this.questid and this.texture and this.layer < 5 then
         text = string.gsub(pfQuest_Loc["Use <Shift>-Click To Mark Quest As Done"], "^Use ", "")
       end
@@ -819,6 +819,10 @@ pfMap.NodeEnter = function()
 
       tooltip:AddLine(text, .6, .6, .6)
       if shifttext then tooltip:AddLine(shifttext, .6, .6, .6) end
+      if this.texture then
+        tooltip:AddLine(AddConfiguredClickModifier(pfQuest_Loc["Click To Point The Arrow Here"], tooltip), .6, .6, .6)
+      end
+      tooltip:AddLine(pfQuest_Loc["Right-Click For More Actions"], .6, .6, .6)
       AddWorldMapHideHint(tooltip)
 
       if this.spawnid and pfQuestLoot and pfQuestLoot.HasDrops and pfQuestLoot.HasDrops(this.spawnid) then
@@ -841,7 +845,7 @@ pfMap.NodeClick = function()
     if pfQuestLoot and pfQuestLoot.HasDrops and pfQuestLoot.ShowPinned and pfQuestLoot.HasDrops(this.spawnid) then
       local ok, err = pcall(pfQuestLoot.ShowPinned, this)
       if not ok then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[pfQuest-turtle]|r ShowPinned error: " .. tostring(err))
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r ShowPinned error: " .. tostring(err))
       end
       return
     end
@@ -865,7 +869,7 @@ local function MinimapLootNodeClick()
     if pfQuestLoot and pfQuestLoot.HasDrops and pfQuestLoot.ShowPinned and pfQuestLoot.HasDrops(this.spawnid) then
       local ok, err = pcall(pfQuestLoot.ShowPinned, this)
       if not ok then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff0000[pfQuest-turtle]|r ShowPinned error: " .. tostring(err))
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r ShowPinned error: " .. tostring(err))
       end
       return
     end

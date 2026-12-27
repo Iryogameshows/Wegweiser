@@ -1,4 +1,4 @@
--- Turtle WoW Survival tree tracking extension.
+if WW_Blocked then return end -- Turtle WoW Survival tree tracking extension.
 pfDatabase.metaSkillRelations = pfDatabase.metaSkillRelations or {}
 pfDatabase.metaSkillRelations["trees"] = true
 
@@ -6,7 +6,7 @@ pfDatabase.metaAutoSkills = pfDatabase.metaAutoSkills or {}
 pfDatabase.metaAutoSkills["trees"] = 51
 
 pfDatabase.metaTrackingIcons = pfDatabase.metaTrackingIcons or {}
-pfDatabase.metaTrackingIcons["trees"] = "Interface\\AddOns\\pfQuest-turtle\\img\\tracking\\trees"
+pfDatabase.metaTrackingIcons["trees"] = "Interface\\AddOns\\Wegweiser\\img\\tracking\\trees"
 
 pfDatabase.metaSkillCaptions = pfDatabase.metaSkillCaptions or {}
 pfDatabase.metaSkillCaptions["trees"] = "Survival"
@@ -45,6 +45,6 @@ if pfQuest.RegisterTrackingMenuEntry then
     "Trees & Wood",
     pfDatabase.TrackMeta,
     true,
-    "Interface\\AddOns\\pfQuest-turtle\\img\\tracking\\trees",
+    "Interface\\AddOns\\Wegweiser\\img\\tracking\\trees",
   }, "fish")
 end

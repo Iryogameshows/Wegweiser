@@ -1,4 +1,4 @@
-pfDB["meta-turtle"] = {
+if WW_Blocked then return end pfDB["meta-turtle"] = {
   ["auctioneer"] = {
     [8661] = "AH",
     [8669] = "A",

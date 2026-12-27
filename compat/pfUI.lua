@@ -1,4 +1,4 @@
--- Initialize pfUI core table for non-pfUI environments
+if WW_Blocked then return end -- Initialize pfUI core table for non-pfUI environments
 if not pfUI then
   pfUI = {
     ["api"] = {},

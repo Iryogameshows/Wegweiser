@@ -1,4 +1,4 @@
-pfDB = {
+if WW_Blocked then return end pfDB = {
   ["areatrigger"] = {},
   ["items"] = {},
   ["meta"] = {},

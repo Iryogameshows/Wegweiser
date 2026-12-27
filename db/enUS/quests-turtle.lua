@@ -1,4 +1,4 @@
-pfDB["quests"]["enUS-turtle"] = {
+if WW_Blocked then return end pfDB["quests"]["enUS-turtle"] = {
   [1] = "_",
   [73] = "_",
   [105] = {

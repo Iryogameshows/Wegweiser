@@ -1,4 +1,4 @@
-local GRID_COLUMNS = 6
+if WW_Blocked then return end local GRID_COLUMNS = 6
 local ICON_SIZE = 26
 local ICON_PADDING = 6
 local PANEL_MARGIN = 8

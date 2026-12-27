@@ -1,4 +1,4 @@
-local function ExtendPfQuestConfig()
+if WW_Blocked then return end local function ExtendPfQuestConfig()
     -- Check if already added (prevents duplicates)
     for _, entry in pairs(pfQuest_defconfig) do
         if entry.config == "autoQuests" then

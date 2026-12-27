@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 local L = pfQuest_Loc
 
@@ -6,9 +6,9 @@ local L = pfQuest_Loc
 local pairs = pairs
 local getn = table.getn
 
-pfQuest_history = {}
-pfQuest_colors = {}
-pfQuest_config = {}
+pfQuest_history = pfQuest_history or {}
+pfQuest_colors = pfQuest_colors or {}
+pfQuest_config = pfQuest_config or {}
 
 local reset = {
   config = function()
@@ -95,7 +95,7 @@ local function OpenMinimapRefreshSelector()
     UIDropDownMenu_Initialize(minimapRefreshMenu, function()
       for _, mode in ipairs({ "smooth", "balanced", "performance" }) do
         local info = UIDropDownMenu_CreateInfo()
-        info.text = modeLabels[mode] or mode:gsub("^%l", string.upper)
+        info.text = modeLabels[mode] or mode
         info.value = mode
         info.checked = pfQuest_config["minimaprefresh"] == mode
         info.func = function()
@@ -122,12 +122,6 @@ pfQuest_defconfig = {
     type = nil,
   },
   {
-    config = "trackerquestsort",
-    text = nil,
-    default = "level",
-    type = nil,
-  },
-  {
     config = "questpinlevelrange",
     text = nil,
     default = "off",
@@ -143,7 +137,6 @@ pfQuest_defconfig = {
   { text = L["Interface"], default = nil, type = "header", page = "general" },
   { text = L["Enable World Map Menu"], default = "1", type = "checkbox", config = "worldmapmenu" },
   { text = L["Enable Minimap Button"], default = "1", type = "checkbox", config = "minimapbutton" },
-  { text = L["Enable Quest Tracker"], default = "1", type = "checkbox", config = "showtracker" },
   { text = L["Enable Quest Log Buttons"], default = "1", type = "checkbox", config = "questlogbuttons" },
   { text = L["Enable Quest Link Support"], default = "1", type = "checkbox", config = "questlinks" },
   { text = L["Information & Tooltips"], default = nil, type = "header", page = "general" },
@@ -153,13 +146,36 @@ pfQuest_defconfig = {
   { text = L["Minimum Item Drop Chance"], default = "1", type = "text", config = "mindropchance", tooltip = L["Filters known item drop sources below this percentage. Vendors are unaffected. Active quest markers refresh after saving; repeat a database search to refresh its existing markers."] },
   { text = L["Show Tooltips"], default = "1", type = "checkbox", config = "showtooltips" },
   { text = L["Show Help On Tooltips"], default = "1", type = "checkbox", config = "tooltiphelp" },
-  { text = L["Show Level On Quest Tracker"], default = "1", type = "checkbox", config = "trackerlevel" },
   { text = L["Show Level On Quest Log"], default = "0", type = "checkbox", config = "questloglevel" },
 
-  { text = L["Quest Tracker"], default = nil, type = "header", page = "questing" },
-  { text = L["Quest Tracker Visibility"], default = "0", type = "text", config = "trackeralpha" },
-  { text = L["Quest Tracker Font Size"], default = "12", type = "text", config = "trackerfontsize" },
-  { text = L["Quest Tracker Unfold Objectives"], default = "0", type = "checkbox", config = "trackerexpand" },
+  { text = L["Quest Tracker"], default = nil, type = "header", page = "tracker" },
+  { text = L["Enable Quest Tracker"], default = "1", type = "checkbox", config = "showtracker" },
+  { text = L["Lock Position"], default = "0", type = "checkbox", config = "trackerlock" },
+  { text = L["Sort Quests By"], default = "level", type = "choice", config = "trackerquestsort", choices = {
+    { "level", L["Level"] }, { "distance", L["Distance"] }, { "zone", L["Zone"] },
+  } },
+  { text = L["Unfold All Objectives"], default = "0", type = "checkbox", config = "trackerexpand", tooltip = L["Quests in progress are always unfolded until you fold them yourself."] },
+  { text = L["Show Quest Level"], default = "1", type = "checkbox", config = "trackerlevel" },
+  { text = L["Show Distance"], default = "1", type = "checkbox", config = "trackerdistance", tooltip = L["Distance to the nearest objective of each quest, or the name of its zone."] },
+  { text = L["Appearance"], default = nil, type = "header", page = "tracker" },
+  { text = L["Font Size"], default = "12", type = "number", config = "trackerfontsize", min = 8, max = 20, step = 1 },
+  { text = L["Maximum Width"], default = "300", type = "number", config = "trackerwidth", min = 160, max = 500, step = 20 },
+  { text = L["Background Opacity"], default = "0", type = "number", config = "trackeralpha", min = 0, max = 1, step = 0.1 },
+
+  { text = L["Navigation Arrow"], default = nil, type = "header", page = "arrow" },
+  { text = L["Show Arrow"], default = "1", type = "checkbox", config = "arrow" },
+  { text = L["Arrow Size"], default = "1.0", type = "number", config = "arrowscale", min = 0.5, max = 3, step = 0.1 },
+  { text = L["Arrow Points To"], default = "area", type = "choice", config = "arrowpoint", choices = {
+    { "area", L["Area Center"] }, { "spawn", L["Closest Spawn"] },
+  }, tooltip = L["Area Center leads you to where most targets are. Closest Spawn leads you to the nearest single target."] },
+  { text = L["Switch To Closer Objectives"], default = "1", type = "checkbox", config = "arrowswitch", tooltip = L["While no quest is selected, the arrow changes to another objective as soon as that one is clearly closer."] },
+  { text = L["Guide Across Zones"], default = "1", type = "checkbox", config = "arrowzones", tooltip = L["Also points to objectives in other zones of the same continent."] },
+  { text = L["Fade Other Quests On The Map"], default = "1", type = "checkbox", config = "arrowdim", tooltip = L["While a quest is selected, markers of all other quests are shown faded."] },
+  { text = L["Reset Arrow Position"], default = "1", type = "button", func = function()
+    pfQuest_config["arrowpos"] = nil
+    pfQuest.route.arrow:ClearAllPoints()
+    pfQuest.route.arrow:SetPoint("CENTER", 0, -100)
+  end },
   { text = L["Quest Markers"], default = nil, type = "header", page = "questing" },
   { text = L["Quest Objective Spawn Points (World Map)"], default = "1", type = "checkbox", config = "showspawn" },
   {
@@ -178,7 +194,14 @@ pfQuest_defconfig = {
   { text = L["Display Event & Daily Quests"], default = "0", type = "checkbox", config = "showfestival" },
   { text = L["Display Repeatable Quests"] .. " |cffffcc00[Beta]|r", default = "0", type = "checkbox", config = "showrepeatable", tooltip = L["Show known repeatable quest offers with blue exclamation marks. Existing quest requirements still apply. Updates after accepting or turning in a quest are still being tested. Some repeatable quests may be missing; please report them with the quest name and ID if known."] },
 
+  { text = L["Marker Size"], default = nil, type = "header", page = "map" },
+  { text = L["Icons (World Map)"], default = "20", type = "number", config = "pinsize", min = 8, max = 40, step = 1 },
+  { text = L["Spawn Points (World Map)"], default = "9", type = "number", config = "spawnsize", min = 4, max = 30, step = 1 },
+  { text = L["Icons (Minimap)"], default = "16", type = "number", config = "minipinsize", min = 8, max = 32, step = 1 },
+  { text = L["Spawn Points (Minimap)"], default = "10", type = "number", config = "minispawnsize", min = 4, max = 24, step = 1 },
+
   { text = L["Map & Minimap"], default = nil, type = "header", page = "map" },
+  { text = L["Quest Color Around Icons"], default = "1", type = "checkbox", config = "clusterring" },
   { text = L["Enable Minimap Nodes"], default = "1", type = "checkbox", config = "minimapnodes" },
   { text = L["Minimap Marker Refresh"], default = "smooth", type = "button", func = OpenMinimapRefreshSelector },
   { text = L["Use Icons For Tracking Nodes"], default = "1", type = "checkbox", config = "trackingicons" },
@@ -186,19 +209,17 @@ pfQuest_defconfig = {
   { text = L["Use Cut-Out Minimap Node Icons"], default = "1", type = "checkbox", config = "cutoutminimap" },
   { text = L["Use Cut-Out World Map Node Icons"], default = "0", type = "checkbox", config = "cutoutworldmap" },
   { text = L["Color Map Nodes By Spawn"], default = "0", type = "checkbox", config = "spawncolors" },
-  { text = L["World Map Node Transparency"], default = "1.0", type = "text", config = "worldmaptransp" },
-  { text = L["Minimap Node Transparency"], default = "1.0", type = "text", config = "minimaptransp" },
-  { text = L["Node Fade Transparency"], default = "0.3", type = "text", config = "nodefade" },
+  { text = L["World Map Node Transparency"], default = "1.0", type = "number", config = "worldmaptransp", min = 0.1, max = 1, step = 0.1 },
+  { text = L["Minimap Node Transparency"], default = "1.0", type = "number", config = "minimaptransp", min = 0.1, max = 1, step = 0.1 },
+  { text = L["Node Fade Transparency"], default = "0.3", type = "number", config = "nodefade", min = 0.1, max = 1, step = 0.1 },
   { text = L["Highlight Nodes On Mouseover"], default = "1", type = "checkbox", config = "mouseover" },
 
-  { text = L["Routing"], default = nil, type = "header", page = "routes" },
+  { text = L["Routing"], default = nil, type = "header", page = "arrow" },
   { text = L["Show Route Between Objects"], default = "1", type = "checkbox", config = "routes" },
   { text = L["Include Unified Quest Locations"], default = "1", type = "checkbox", config = "routecluster" },
   { text = L["Include Quest Enders"], default = "1", type = "checkbox", config = "routeender" },
   { text = L["Include Quest Starters"], default = "0", type = "checkbox", config = "routestarter" },
   { text = L["Show Route On Minimap"], default = "0", type = "checkbox", config = "routeminimap" },
-  { text = L["Navigation Arrow"], default = nil, type = "header", page = "routes" },
-  { text = L["Show Arrow Along Routes"], default = "1", type = "checkbox", config = "arrow" },
 
   { text = L["Data & Reset"], default = nil, type = "header", page = "general" },
   { text = L["Reset Configuration"], default = "1", type = "button", func = reset.config },
@@ -254,29 +275,15 @@ pfUI.api.CreateBackdrop(pfQuestConfig, nil, true, 0.75)
 table.insert(UISpecialFrames, "pfQuestConfig")
 
 -- detect current addon path
-local tocs = { "", "-master", "-tbc", "-wotlk", "-turtle" }
-for _, name in pairs(tocs) do
-  local current = string.format("pfQuest%s", name)
-  local _, title = GetAddOnInfo(current)
-  if title then
-    pfQuestConfig.path = "Interface\\AddOns\\" .. current
-    pfQuestConfig.version = tostring(GetAddOnMetadata(current, "Version"))
-    break
-  end
-end
-
--- fallback if no matching addon found
-if not pfQuestConfig.path then
-  pfQuestConfig.path = "Interface\\AddOns\\pfQuest"
-  pfQuestConfig.version = "unknown"
-end
+pfQuestConfig.path = "Interface\\AddOns\\Wegweiser"
+pfQuestConfig.version = tostring(GetAddOnMetadata("Wegweiser", "Version") or "unknown")
 
 pfQuestConfig.title = pfQuestConfig:CreateFontString("Status", "LOW", "GameFontNormal")
 pfQuestConfig.title:SetFontObject(GameFontWhite)
 pfQuestConfig.title:SetPoint("TOP", pfQuestConfig, "TOP", 0, -8)
 pfQuestConfig.title:SetJustifyH("LEFT")
 pfQuestConfig.title:SetFont(pfUI.font_default, 14)
-pfQuestConfig.title:SetText("|cff33ffccpf|rQuest " .. L["Config"])
+pfQuestConfig.title:SetText("Wegweiser " .. L["Config"])
 
 pfQuestConfig.close = CreateFrame("Button", "pfQuestConfigClose", pfQuestConfig)
 pfQuestConfig.close:SetPoint("TOPRIGHT", -5, -5)
@@ -410,6 +417,8 @@ refreshFrame:Hide()
 function pfQuestConfig:RequestRefresh(kind)
   if kind == "full" then
     self.pendingRefresh = "full"
+  elseif kind == "appearance" and self.pendingRefresh ~= "full" then
+    self.pendingRefresh = "appearance"
   elseif not self.pendingRefresh then
     self.pendingRefresh = "map"
   end
@@ -429,7 +438,8 @@ refreshFrame:SetScript("OnUpdate", function()
 
   if kind == "full" then
     pfQuest:ResetAll()
-  elseif kind == "map" and pfMap then
+  elseif kind and pfMap then
+    if kind == "appearance" and pfMap.ApplyMapAppearance then pfMap:ApplyMapAppearance() end
     pfMap:UpdateNodes()
     if pfMap.UpdateMinimap then pfMap:UpdateMinimap() end
   end
@@ -465,6 +475,39 @@ function pfQuestConfig:UpdateReloadRequired()
   end
 end
 
+-- Wirken sofort, ohne auf "Save & Close" zu warten.
+local appearanceSettings = {
+  pinsize = true,
+  spawnsize = true,
+  minipinsize = true,
+  minispawnsize = true,
+  clusterring = true,
+}
+local trackerSettings = {
+  trackerfontsize = true,
+  trackeralpha = true,
+  trackerlevel = true,
+  trackerexpand = true,
+}
+local function ApplyNewSetting(config)
+  if appearanceSettings[config] then
+    pfQuestConfig:RequestRefresh("appearance")
+  elseif trackerSettings[config] then
+    if pfQuest.tracker then pfQuest.tracker.ApplyAppearance({ [config] = true }) end
+  elseif config == "trackerquestsort" or config == "trackerwidth" or config == "trackerdistance" then
+    if pfQuest.tracker then pfQuest.tracker.ApplySort() end
+  elseif config == "arrowscale" then
+    if ResizeArrow then ResizeArrow() end
+  elseif config == "arrowpoint" or config == "arrowzones" or config == "arrowswitch" then
+    if pfQuest.route then pfQuest.route.recalculate = true end
+  elseif config == "arrowdim" then
+    pfQuestConfig:RequestRefresh("map")
+  elseif config ~= "trackerlock" then
+    return nil
+  end
+  return true
+end
+
 local mapRefreshSettings = {
   showspawn = true,
   showspawnmini = true,
@@ -489,6 +532,11 @@ function pfQuestConfig:LoadConfig()
     if data.config and not pfQuest_config[data.config] then
       pfQuest_config[data.config] = data.default
     end
+  end
+  -- pfQuest merkte sich die Sperre als Wahrheitswert
+  if pfQuest_config["lock"] ~= nil then
+    pfQuest_config["trackerlock"] = pfQuest_config["lock"] and "1" or "0"
+    pfQuest_config["lock"] = nil
   end
   local mode = pfQuest_config["minimaprefresh"] or "smooth"
   if mode ~= "smooth" and mode ~= "balanced" and mode ~= "performance" then mode = "smooth" end
@@ -517,7 +565,7 @@ function pfQuestConfig:MigrateHistory()
   end
 
   if match == true then
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: " .. L["Quest history migration completed."])
+    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: " .. L["Quest history migration completed."])
   end
 end
 
@@ -530,9 +578,10 @@ local configentries = {}
 local configtabs = {}
 local CONFIG_PAGES = {
   { key = "general", label = L["General"] or "General" },
-  { key = "questing", label = L["Questing"] or "Questing" },
+  { key = "tracker", label = L["Tracker"] },
+  { key = "arrow", label = L["Arrow & Route"] },
   { key = "map", label = L["Map & Minimap"] or "Map" },
-  { key = "routes", label = L["Routes"] or "Routes" },
+  { key = "questing", label = L["Questing"] or "Questing" },
   { key = "features", label = L["Features"] },
 }
 
@@ -633,9 +682,8 @@ local function HandleConfigToggle(input)
     end
   elseif input.config == "showtracker" and pfQuest.tracker then
     if checked then pfQuest.tracker:Show() else pfQuest.tracker:Hide() end
-  elseif input.config == "trackerlevel" or input.config == "trackerexpand" then
-    pfQuestConfig.trackerAppearancePending = pfQuestConfig.trackerAppearancePending or {}
-    pfQuestConfig.trackerAppearancePending[input.config] = true
+  elseif ApplyNewSetting(input.config) then
+    return
   elseif fullRefreshSettings[input.config] then
     pfQuestConfig:RequestRefresh("full")
   elseif input.config == "hideChickenQuests" or input.config == "hideFelwoodFlowers"
@@ -672,7 +720,9 @@ local function HandleConfigTextChanged(input)
   local saved = input.globalconfig and pfQuest_global or pfQuest_config
   saved[input.globalconfig or input.config] = input:GetText()
 
-  if input.config == "mindropchance" then
+  if ApplyNewSetting(input.config) then
+    return
+  elseif input.config == "mindropchance" then
     pfQuestConfig.itemSourceSettingsPending = true
   elseif input.config == "continentNodeSize" or input.config == "continentUtilityNodeSize" then
     pfQuestConfig.continentSettingsPending = pfQuestConfig.continentSettingsPending or {}
@@ -690,12 +740,81 @@ local function HandleConfigTextChanged(input)
       end
     end
     pfQuestConfig:RequestRefresh("map")
-  elseif input.config == "trackerfontsize" or input.config == "trackeralpha" then
-    pfQuestConfig.trackerAppearancePending = pfQuestConfig.trackerAppearancePending or {}
-    pfQuestConfig.trackerAppearancePending[input.config] = true
-  elseif input.config == "arrowscale" and ResizeArrow then
-    ResizeArrow()
   end
+end
+
+local function StepButton(parent, caption, width)
+  local button = CreateFrame("Button", nil, parent)
+  button:SetWidth(width)
+  button:SetHeight(16)
+  button.text = button:CreateFontString(nil, "OVERLAY", "GameFontWhite")
+  button.text:SetAllPoints(button)
+  button.text:SetFont(pfUI.font_default, pfUI_config.global.font_size, "OUTLINE")
+  button.text:SetText(caption)
+  pfUI.api.SkinButton(button)
+  return button
+end
+
+-- Zahl mit Minus und Plus statt eines freien Textfelds: kein Tippen, keine
+-- unbrauchbaren Werte.
+local function CreateNumberControl(frame, data)
+  local control = { config = data.config }
+  local text = frame:CreateFontString(nil, "OVERLAY", "GameFontWhite")
+  text:SetFont(pfUI.font_default, pfUI_config.global.font_size, "OUTLINE")
+  text:SetTextColor(0.2, 1, 0.8)
+  text:SetWidth(34)
+
+  local plus = StepButton(frame, "+", 18)
+  local minus = StepButton(frame, "-", 18)
+  plus:SetPoint("RIGHT", -CONFIG_ITEM_INDENT, 0)
+  text:SetPoint("RIGHT", plus, "LEFT", -2, 0)
+  minus:SetPoint("RIGHT", text, "LEFT", -2, 0)
+
+  function control:GetText() return pfQuest_config[data.config] end
+  frame.refresh = function()
+    text:SetText(tonumber(pfQuest_config[data.config]) or data.default)
+  end
+
+  local function Step(direction)
+    local value = (tonumber(pfQuest_config[data.config]) or tonumber(data.default)) + direction * data.step
+    value = math.max(data.min, math.min(data.max, value))
+    -- 0.1-Schritte summieren sich sonst zu 0.30000000000000004
+    pfQuest_config[data.config] = tostring(math.floor(value * 100 + 0.5) / 100)
+    frame.refresh()
+    HandleConfigTextChanged(control)
+  end
+  minus:SetScript("OnClick", function() Step(-1) end)
+  plus:SetScript("OnClick", function() Step(1) end)
+  frame.minus, frame.plus = minus, plus
+  frame.refresh()
+end
+
+local function CreateChoiceControl(frame, data)
+  local button = StepButton(frame, "", 100)
+  button:SetPoint("RIGHT", -CONFIG_ITEM_INDENT, 0)
+
+  local function Current()
+    for index, choice in ipairs(data.choices) do
+      if choice[1] == pfQuest_config[data.config] then return index end
+    end
+    return 1
+  end
+  frame.refresh = function() button.text:SetText(data.choices[Current()][2]) end
+
+  button:SetScript("OnClick", function()
+    local index = math.mod(Current(), getn(data.choices)) + 1
+    pfQuest_config[data.config] = data.choices[index][1]
+    frame.refresh()
+    HandleConfigTextChanged({ config = data.config, GetText = function() return pfQuest_config[data.config] end })
+  end)
+  frame.choice = button
+  frame.refresh()
+end
+
+local function ControlWidth(data)
+  if data.type == "number" then return 78 end
+  if data.type == "choice" then return 100 end
+  return data.inputwidth or 32
 end
 
 function pfQuestConfig:CreateConfigEntries(config)
@@ -715,7 +834,7 @@ function pfQuestConfig:CreateConfigEntries(config)
       frame.caption:SetPoint("LEFT", CONFIG_ITEM_INDENT, 0)
       frame.caption:SetJustifyH("LEFT")
       frame.caption:SetText(data.text)
-      maxtext = max(maxtext, frame.caption:GetStringWidth() + (data.inputwidth or 32) - 32)
+      maxtext = max(maxtext, frame.caption:GetStringWidth() + ControlWidth(data) - 32)
 
       -- header
       if data.type == "header" then
@@ -775,6 +894,10 @@ function pfQuestConfig:CreateConfigEntries(config)
         frame.input:SetScript("OnTextChanged", function() HandleConfigTextChanged(this) end)
 
         pfUI.api.CreateBackdrop(frame.input, nil, true)
+      elseif data.type == "number" then
+        CreateNumberControl(frame, data)
+      elseif data.type == "choice" then
+        CreateChoiceControl(frame, data)
       elseif data.type == "button" and data.func then
         frame.input = CreateFrame("Button", nil, frame)
         frame.input:SetWidth(32)
@@ -799,7 +922,7 @@ function pfQuestConfig:CreateConfigEntries(config)
       end
 
       AddConfigTooltip(frame, data)
-      maxtext = max(maxtext, frame.caption:GetStringWidth() + (data.inputwidth or 32) - 32)
+      maxtext = max(maxtext, frame.caption:GetStringWidth() + ControlWidth(data) - 32)
       table.insert(ordered, { frame = frame, data = data })
     end
   end
@@ -826,7 +949,8 @@ function pfQuestConfig:CreateConfigEntries(config)
     table.insert(pageLayouts[section.page], section)
   end
 
-  local width = maxtext + 100
+  -- alle Reiter muessen nebeneinander passen
+  local width = max(maxtext + 100, (getn(CONFIG_PAGES) * 112 - 20) / 2)
   local maximumRows = 0
   for page, pageSections in pairs(pageLayouts) do
     local largestFirst = {}
@@ -880,7 +1004,9 @@ end
 function pfQuestConfig:UpdateConfigEntries()
   for _, data in ipairs(pfQuest_defconfig) do
     if data.type and configframes[data] then
-      if data.type == "checkbox" then
+      if configframes[data].refresh then
+        configframes[data].refresh()
+      elseif data.type == "checkbox" then
         local value = pfQuest_config[data.config]
         local checked = value == "1"
         configframes[data].input.lastVisualValue = value
@@ -893,6 +1019,12 @@ function pfQuestConfig:UpdateConfigEntries()
   end
 end
 
+-- Fenster gleich auf der passenden Seite oeffnen (Tracker, Pfeil).
+function pfQuestConfig:ShowPage(page)
+  self:Show()
+  SetActiveConfigPage(page)
+end
+
 function pfQuestConfig:RebuildConfigUI()
   return self:CreateConfigEntries(pfQuest_defconfig)
 end
@@ -901,8 +1033,9 @@ end
 -- This ensures LoadConfig, MigrateHistory, CreateConfigEntries exist when called
 pfQuestConfig:RegisterEvent("ADDON_LOADED")
 pfQuestConfig:SetScript("OnEvent", function()
-  if arg1 == "pfQuest" or arg1 == "pfQuest-tbc" or arg1 == "pfQuest-wotlk" then
+  if arg1 == "Wegweiser" then
     pfQuestConfig:LoadConfig()
+    if pfMap and pfMap.BindSavedMaps then pfMap:BindSavedMaps() end
     pfQuestConfig.loadedReloadSettings = {}
     for config in pairs(reloadSettings) do
       pfQuestConfig.loadedReloadSettings[config] = pfQuest_config[config]
@@ -996,7 +1129,7 @@ do -- welcome/init popup dialog
   pfQuestInit.title = pfQuestInit:CreateFontString("Status", "LOW", "GameFontWhite")
   pfQuestInit.title:SetPoint("TOP", pfQuestInit, "TOP", 0, -17)
   pfQuestInit.title:SetJustifyH("LEFT")
-  pfQuestInit.title:SetText(L["Please select your preferred |cff33ffccpf|cffffffffQuest|r mode:"])
+  pfQuestInit.title:SetText(L["Please select your preferred |cffffcc00Wegweiser|r mode:"])
 
   -- questing mode
   local buttons = {

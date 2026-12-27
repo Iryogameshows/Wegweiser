@@ -1,0 +1,17 @@
+<Bindings>
+  <Binding name="WEGWEISER_NEXT" header="WEGWEISER">
+    if not WW_Blocked then pfQuest.route:Cycle(1) end
+  </Binding>
+  <Binding name="WEGWEISER_PREV">
+    if not WW_Blocked then pfQuest.route:Cycle(-1) end
+  </Binding>
+  <Binding name="WEGWEISER_NEAREST">
+    if not WW_Blocked then pfQuest.route:ClearTarget() end
+  </Binding>
+  <Binding name="WEGWEISER_MENU">
+    if not WW_Blocked then pfQuest:ShowArrowMenu() end
+  </Binding>
+  <Binding name="WEGWEISER_TRACKER">
+    if not WW_Blocked then SlashCmdList["PFDB"]("tracker") end
+  </Binding>
+</Bindings>

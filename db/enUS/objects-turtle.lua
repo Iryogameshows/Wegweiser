@@ -1,4 +1,4 @@
-pfDB["objects"]["enUS-turtle"] = {
+if WW_Blocked then return end pfDB["objects"]["enUS-turtle"] = {
   [1] = "ONGOING ROLEPLAY EVENT",
   [2] = "Toy Piano",
   [4] = "_",

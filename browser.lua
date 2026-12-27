@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 
 -- Performance: cache frequently-used globals

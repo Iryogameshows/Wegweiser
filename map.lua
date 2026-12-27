@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 
 -- Performance: cache frequently-used globals
@@ -92,7 +92,7 @@ local function IsEmpty(tabl)
 end
 
 -- Ensure pfQuestConfig.path exists (fallback if config.lua failed)
-local addon_path = (pfQuestConfig and pfQuestConfig.path) or "Interface\\AddOns\\pfQuest"
+local addon_path = (pfQuestConfig and pfQuestConfig.path) or "Interface\\AddOns\\Wegweiser"
 
 local layers = {
   -- regular icons
@@ -151,12 +151,37 @@ local function minimap_indoor()
   return state
 end
 
+-- Feste, gut unterscheidbare Farben statt beliebiger Streuwerte: die alten
+-- Farben waren oft zu dunkel oder auf der Karte nicht auseinanderzuhalten.
+local palette = {
+  { 0.93, 0.26, 0.24 }, -- rot
+  { 0.27, 0.62, 1.00 }, -- blau
+  { 0.36, 0.83, 0.31 }, -- gruen
+  { 1.00, 0.76, 0.16 }, -- gelb
+  { 0.80, 0.42, 0.96 }, -- violett
+  { 0.18, 0.85, 0.82 }, -- tuerkis
+  { 1.00, 0.52, 0.14 }, -- orange
+  { 1.00, 0.52, 0.76 }, -- rosa
+  { 0.97, 0.97, 0.97 }, -- weiss
+  { 0.72, 0.93, 0.24 }, -- limette
+  { 0.42, 0.45, 0.98 }, -- indigo
+  { 0.90, 0.16, 0.56 }, -- magenta
+  { 0.55, 0.85, 1.00 }, -- hellblau
+  { 0.12, 0.62, 0.42 }, -- dunkelgruen
+  { 0.97, 0.68, 0.50 }, -- pfirsich
+  { 0.62, 0.66, 0.74 }, -- grau
+}
+
 local function str2rgb(text)
   if not text then
     return 1, 1, 1
   end
   if pfQuest_colors[text] then
     return unpack(pfQuest_colors[text])
+  end
+  local slot = pfMap.GetColorSlot and pfMap:GetColorSlot(text)
+  if slot then
+    return unpack(palette[slot])
   end
   if rgbcache[text] then
     return unpack(rgbcache[text])
@@ -170,10 +195,7 @@ local function str2rgb(text)
       + ((string.byte(text, i + 2) or (l - i + 256)) * 3932164)
   end
   local hash = compat.mod(compat.mod(counter, 4294967291), 16777216)
-  local r = (hash - (compat.mod(hash, 65536))) / 65536
-  local g = ((hash - r * 65536) - (compat.mod((hash - r * 65536), 256))) / 256
-  local b = hash - r * 65536 - g * 256
-  rgbcache[text] = { r / 255, g / 255, b / 255 }
+  rgbcache[text] = palette[compat.mod(hash, getn(palette)) + 1]
   return unpack(rgbcache[text])
 end
 
@@ -231,6 +253,36 @@ end
 
 pfMap = CreateFrame("Frame", "pfQuestMap", WorldFrame)
 pfMap.str2rgb = str2rgb
+
+-- Quests aus dem Log bekommen je einen eigenen Platz in der Palette, solange
+-- sie im Log stehen. So traegt jede Quest eine andere Farbe und behaelt sie.
+function pfMap:GetColorSlot(title)
+  local slots = pfQuest_config["colorslots"]
+  if type(slots) ~= "table" then
+    slots = {}
+    pfQuest_config["colorslots"] = slots
+  end
+
+  local active
+  for _, data in pairs(pfQuest and pfQuest.questlog or {}) do
+    if data.title == title then active = true break end
+  end
+  if not active then return nil end
+  if slots[title] and palette[slots[title]] then return slots[title] end
+
+  local titles, used = {}, {}
+  for _, data in pairs(pfQuest.questlog) do titles[data.title] = true end
+  for name, slot in pairs(slots) do
+    if titles[name] then used[slot] = true else slots[name] = nil end
+  end
+  for slot = 1, getn(palette) do
+    if not used[slot] then
+      slots[title] = slot
+      return slot
+    end
+  end
+  -- mehr Quests als Farben: Streuwert ueber den Titel
+end
 pfMap.tooltips = {}
 pfMap.nodes = {}
 pfMap.pins = {}
@@ -335,7 +387,7 @@ end
 function pfMap:HexDifficultyColor(level, force)
   -- Quest levels can include a suffix such as "19+". The color helper needs
   -- a number, while callers still retain the original value for display.
-  local numericLevel = tonumber(level) or tonumber(string.match(tostring(level or ""), "%d+"))
+  local numericLevel = tonumber(level) or tonumber((string.gsub(tostring(level or ""), "%D", "")))
   if not numericLevel then return "|cffffffff" end
 
   if force and UnitLevel("player") < numericLevel then
@@ -967,7 +1019,9 @@ function pfMap:DeleteNode(addon, title)
 end
 
 function pfMap:NodeClick()
-  if IsShiftKeyDown() then
+  if arg1 == "RightButton" then
+    pfMap:NodeMenu(this)
+  elseif IsShiftKeyDown() then
     local questid = tonumber(this.questid)
     if questid and this.texture and this.layer < 5 then
       -- Keep the SavedVariables key numeric. HDB rows may expose IDs as text,
@@ -981,37 +1035,34 @@ function pfMap:NodeClick()
     end
 
     pfQuest.updateQuestGivers = true
-  elseif
-    this.texture
-    and pfQuest.route
-    and (this.addon ~= "PFPARTY" or pfQuest_config["showPartyQuestPinsRoutable"] ~= "0")
-    and (
-      (pfQuest_config["routecluster"] == "1" and this.layer >= 9)
-      or (pfQuest_config["routeender"] == "1" and this.layer == 4)
-      or (pfQuest_config["routestarter"] == "1" and this.layer == 1)
-      or (pfQuest_config["routestarter"] == "1" and this.layer == 2)
-    )
-  then
-    -- set as arrow target priority
-    pfQuest.route.SetTarget((not pfQuest.route.IsTarget(this) and this))
-    pfMap.queue_update = GetTime()
-  else
-    -- switch color
-    pfQuest_colors[this.color] = { str2rgb(this.color .. GetTime()) }
-    -- Color keys are shared by every node for the quest (or spawn, when
-    -- spawn-color mode is enabled). A color change does not mutate any node
-    -- table, so invalidate all render tables and let each visible pin re-read
-    -- the shared saved color.
-    for _, addonData in pairs(pfMap.nodes or {}) do
-      for _, zoneNodes in pairs(addonData) do
-        for _, node in pairs(zoneNodes) do
-          pfMap.dirtyNodes[node] = true
-          pfMap.dirtyMinimapNodes[node] = true
-        end
-      end
+  elseif this.title and pfQuest.route then
+    local titles = 0
+    for _ in pairs(this.node or {}) do titles = titles + 1 end
+    if pfQuest.route:IsPin(this) then
+      pfQuest.route:ClearTarget()
+    elseif titles > 1 then
+      -- mehrere Quests an einer Stelle: nachfragen statt raten
+      pfMap:NodeMenu(this)
+    else
+      pfQuest.route.SetTarget(this)
     end
-    pfMap.queue_update = GetTime()
   end
+end
+
+function pfMap:ChangeColor(colorKey)
+  -- Der Reihe nach durch die Palette, statt eine Zufallsfarbe zu wuerfeln.
+  local r, g, b = str2rgb(colorKey)
+  local index = 0
+  for id, color in ipairs(palette) do
+    if color[1] == r and color[2] == g and color[3] == b then index = id end
+  end
+  local color = palette[compat.mod(index, getn(palette)) + 1]
+  pfQuest_colors[colorKey] = { color[1], color[2], color[3] }
+  -- Color keys are shared by every node for the quest (or spawn, when
+  -- spawn-color mode is enabled). A color change does not mutate any node
+  -- table, so repaint the pins that use it directly.
+  pfMap:RefreshPinColor(colorKey)
+  pfMap.queue_update = GetTime()
 end
 
 function pfMap:BeginNodeTooltip(frame)
@@ -1059,7 +1110,7 @@ function pfMap:NodeEnter()
         and string.gsub(pfQuest_Loc["Use <Shift>-Click To Mark Quest As Done"], "^Use ", "")
         or string.gsub(pfQuest_Loc["Use <Shift>-Click To Remove Nodes"], "^Use ", "")
     elseif not this.texture then
-      text = pfQuest_Loc["Click Node To Change Color"]
+      text = pfQuest_Loc["Click To Point The Arrow Here"]
     elseif this.questid and this.texture and this.layer < 5 then
       text = string.gsub(pfQuest_Loc["Use <Shift>-Click To Mark Quest As Done"], "^Use ", "")
     end
@@ -1135,11 +1186,57 @@ function pfMap:BuildNode(name, parent)
   f.pic:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
 
   f.hl = f:CreateTexture(nil, "BORDER")
-  f.hl:SetTexture(pfQuestConfig.path .. "\\img\\track")
-  f.hl:SetPoint("TOPLEFT", f, "TOPLEFT", -5, 5)
-  f.hl:SetWidth(12)
-  f.hl:SetHeight(12)
+  pfMap:AddPinRings(f)
   return f
+end
+
+-- Zwei Ringe um einen Marker: innen die Questfarbe (nur Sammelsymbole),
+-- aussen die Kennzeichnung des Pfeilziels.
+function pfMap:AddPinRings(f)
+  f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+  f.hl:SetTexture(addon_path .. "\\img\\target")
+  f.hl:SetVertexColor(1, 0.85, 0.3)
+  f.hl:ClearAllPoints()
+  f.hl:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.hl:Hide()
+
+  f.ring = f:CreateTexture(nil, "BORDER")
+  f.ring:SetTexture(addon_path .. "\\img\\ring")
+  f.ring:SetPoint("CENTER", f, "CENTER", 0, 0)
+  f.ring:Hide()
+end
+
+function pfMap:SizePinRings(f)
+  local size = f.defsize
+  local ring = f.cluster and pfQuest_config["clusterring"] ~= "0"
+  if ring then
+    f.ring:SetWidth(size * 1.4)
+    f.ring:SetHeight(size * 1.4)
+    f.ring:SetVertexColor(str2rgb(f.color))
+    f.ring:Show()
+  else
+    f.ring:Hide()
+  end
+  local scale = ring and 1.85 or 1.6
+  f.hl:SetWidth(size * scale)
+  f.hl:SetHeight(size * scale)
+end
+
+local function PinSize(key, default)
+  local size = tonumber(pfQuest_config[key]) or default
+  return max(4, min(48, size))
+end
+
+function pfMap:GetPinSize(frame)
+  if frame.minimap then
+    return frame.texture and PinSize("minipinsize", 16) or PinSize("minispawnsize", 10)
+  end
+  -- Marker mit eigenem Bild (Kraeuter, Briefkasten) brauchen Platz dafuer.
+  if not frame.texture and frame.pic and frame.pic:IsShown() then
+    return max(14, PinSize("spawnsize", 9))
+  end
+  return frame.texture and PinSize("pinsize", 20) or PinSize("spawnsize", 9)
 end
 
 pfMap.highlightdb = {}
@@ -1159,7 +1256,9 @@ end
 function pfMap:RefreshPinColor(colorKey)
   local red, green, blue = self.str2rgb(colorKey)
   for frame in pairs(self.highlightdb or {}) do
-    if frame.color == colorKey and not frame.texture and frame.tex then
+    if frame.color == colorKey and frame.cluster and frame.ring then
+      frame.ring:SetVertexColor(red, green, blue)
+    elseif frame.color == colorKey and not frame.texture and frame.tex then
       frame.tex:SetVertexColor(red, green, blue, 1)
     end
   end
@@ -1225,6 +1324,12 @@ function pfMap:ApplyMapAppearance()
     elseif not frame.texture and frame.tex and frame.pic then
       frame.color = pfQuest_config.spawncolors == "1" and (frame.spawn or frame.title) or frame.title
       PaintPlainNode(frame, frame.minimap and "minimap" or nil)
+    end
+    if frame.ring then
+      frame.defsize = self:GetPinSize(frame)
+      self:SizePinRings(frame)
+      frame:SetWidth(frame.defsize)
+      frame:SetHeight(frame.defsize)
     end
     frame.appearanceRevision = self.appearanceRevision
   end
@@ -1355,10 +1460,12 @@ function pfMap:UpdateNode(frame, node, color, obj, distance)
   end
 
   local highlight = frame.texture and pfMap.highlightdb[frame][pfMap.highlight] and true or nil
+  frame.node = node
   local target = frame.texture and pfQuest.route and pfQuest.route.IsTarget(frame) or nil
 
   -- set default sizes for different node types
-  frame.defsize = (frame.cluster or frame.layer == 4) and 18 or 14
+  frame.defsize = pfMap:GetPinSize(frame)
+  if frame.ring then pfMap:SizePinRings(frame) end
 
   -- make the current route target visible
   if target then
@@ -1372,8 +1479,6 @@ function pfMap:UpdateNode(frame, node, color, obj, distance)
     frame:SetWidth(frame.defsize)
     frame:SetHeight(frame.defsize)
   end
-
-  frame.node = node
 end
 
 local function GetExploredBounds(mapid)
@@ -1463,18 +1568,23 @@ end
 -- same visibility rule there without changing the map the player is viewing.
 -- Persist discoveries made during ordinary map browsing. We never switch maps
 -- ourselves: each zone enters this cache only after the player has opened it.
-pfQuest_config.exploredareas = pfQuest_config.exploredareas or {}
-pfMap.exploredAreas = pfQuest_config.exploredareas
--- Older builds could save an empty table when vanilla had not populated map
--- overlays yet. That means "unknown", never "nothing explored"; remove such
--- stale records once so they cannot keep hiding an entire zone after upgrade.
-for mapID, bounds in pairs(pfMap.exploredAreas) do
-  if type(bounds) ~= "table" or not next(bounds) then
-    pfMap.exploredAreas[mapID] = nil
+-- Der Spielstand wird erst nach den Dateien geladen und ersetzt dabei
+-- pfQuest_config; deshalb bindet config.lua diese Tabellen danach neu.
+function pfMap:BindSavedMaps()
+  pfQuest_config.exploredareas = pfQuest_config.exploredareas or {}
+  self.exploredAreas = pfQuest_config.exploredareas
+  -- Older builds could save an empty table when vanilla had not populated map
+  -- overlays yet. That means "unknown", never "nothing explored"; remove such
+  -- stale records once so they cannot keep hiding an entire zone after upgrade.
+  for mapID, bounds in pairs(self.exploredAreas) do
+    if type(bounds) ~= "table" or not next(bounds) then
+      self.exploredAreas[mapID] = nil
+    end
   end
+  pfQuest_config.visitedmaps = pfQuest_config.visitedmaps or {}
+  self.visitedMaps = pfQuest_config.visitedmaps
 end
-pfQuest_config.visitedmaps = pfQuest_config.visitedmaps or {}
-pfMap.visitedMaps = pfQuest_config.visitedmaps
+pfMap:BindSavedMaps()
 pfMap.IsExploredPosition = IsExploredPosition
 
 -- Capital maps do not have meaningful regional fog for quest filtering. Some
@@ -1857,6 +1967,7 @@ function pfMap:UpdateNodes()
             pfMap.pins[i]:SetPoint("CENTER", mapParent, "TOPLEFT", px, -py)
           end
 
+          pfMap.pins[i].mapid, pfMap.pins[i].mapcoord = map, coords
           pfMap.pins[i]:Show()
           if routeEligible then
             pfQuest.route:AddPoint({ x, y, pfMap.pins[i] })
@@ -1884,6 +1995,8 @@ function pfMap:UpdateNodes()
   if pfQuest.tracker and pfQuest.tracker.DoLayout then
     pfQuest.tracker.DoLayout()
   end
+
+  if pfQuest.route.RefreshTargetMarks then pfQuest.route:RefreshTargetMarks() end
 
   -- record which zone was rendered so WORLD_MAP_UPDATE can skip no-op opens
   pfMap.lastUpdateZone = map
@@ -2133,9 +2246,7 @@ function pfMap:UpdateMinimap()
           -- skipped.
           UpdateMinimapIconFade(pin, distance)
 
-          if pin.hl:IsShown() then
-            pin.hl:Hide()
-          end
+          pin.mapid, pin.mapcoord = mapID, coords
 
           if pfQuest_config["showclustermini"] == "0" and pin.cluster then
             if pin:IsShown() then pin:Hide() end
@@ -2427,6 +2538,9 @@ pfMap:SetScript("OnUpdate", function()
       elseif not highlight and pfMap.highlight then
         -- fade node
         transition = frame:Animate(frame.defsize, tonumber(pfQuest_config["nodefade"]) or 0.3, fps) or transition
+      elseif pfQuest.route.Dims and pfQuest.route:Dims(frame) then
+        -- andere Quests, solange eine fuer den Pfeil gewaehlt ist
+        transition = frame:Animate(frame.defsize, 0.45, fps) or transition
       elseif frame.texture or frame.cluster then
         -- defaults for textured nodes
         transition = frame:Animate(frame.defsize, 1, fps) or transition

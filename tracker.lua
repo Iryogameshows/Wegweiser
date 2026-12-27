@@ -1,4 +1,4 @@
--- multi api compat
+if WW_Blocked then return end -- multi api compat
 local compat = pfQuestCompat
 
 -- Performance: cache frequently-used globals
@@ -100,10 +100,12 @@ end
 local expand_states = {}
 local manual_expand_states = {}
 
--- Ported from pfQuest-2: level-first remains the default, with an optional
--- nearest-objective order selected from the tracker header.
+local SORT_MODES = { "level", "distance", "zone" }
+local SORT_NAMES = { level = pfQuest_Loc["Level"], distance = pfQuest_Loc["Distance"], zone = pfQuest_Loc["Zone"] }
+
 local function GetQuestSortMode()
-  return pfQuest_config["trackerquestsort"] == "distance" and "distance" or "level"
+  local mode = pfQuest_config["trackerquestsort"]
+  return SORT_NAMES[mode] and mode or "level"
 end
 
 local function IsLevelSortAscending()
@@ -112,78 +114,59 @@ end
 
 local DIST_FAR = 99999999
 
+local function IsLocked()
+  return pfQuest_config["trackerlock"] == "1"
+end
+
+-- Zone je Quest aus den Ueberschriften des Questlogs. Eingeklappte Zonen
+-- liefern keine Zeilen, deshalb bleibt der letzte Stand gemerkt.
+local questZones = {}
+local function ReadQuestZones()
+  local zone
+  for i = 1, GetNumQuestLogEntries() do
+    local title, _, _, header = compat.GetQuestLogTitle(i)
+    if header then zone = title elseif title then questZones[title] = zone end
+  end
+end
+
 local function UpdateSortButton()
   if not tracker or not tracker.btnsort then return end
   if tracker.mode == "QUEST_TRACKING" then
     tracker.btnsort:Show()
-    if GetQuestSortMode() == "distance" then
-      tracker.btnsort.label:SetText("N")
-      tracker.btnsort.tooltip = pfQuest_Loc["Quest Sort: Nearest First\n|cff33ffcc<Click>|r Sort By Level"]
-    else
-      tracker.btnsort.label:SetText("L")
-      local direction = IsLevelSortAscending() and pfQuest_Loc["Low to High"] or pfQuest_Loc["High to Low"]
-      tracker.btnsort.tooltip = string.format(
-        pfQuest_Loc["Quest Sort: Level (%s)\n|cff33ffcc<Click>|r Sort By Nearest\n|cff33ffcc<Right-Click>|r Reverse Level Order"],
-        direction
-      )
-    end
+    local mode = GetQuestSortMode()
+    tracker.btnsort.label:SetText(string.sub(SORT_NAMES[mode], 1, 1))
+    tracker.btnsort.tooltip = pfQuest_Loc["Sorted by"] .. ": |cffffffff" .. SORT_NAMES[mode] .. "|r\n|cff33ffcc<Click>|r "
+      .. pfQuest_Loc["Next order"] .. (mode == "level" and "\n|cff33ffcc<Right-Click>|r " .. pfQuest_Loc["Reverse order"] or "")
   else
     tracker.btnsort:Hide()
   end
 end
 
+-- Entfernung jeder Quest, auch ueber Zonengrenzen (targets.lua).
 local function UpdateQuestDistances()
-  if tracker.mode ~= "QUEST_TRACKING" or GetQuestSortMode() ~= "distance" then return end
+  if tracker.mode ~= "QUEST_TRACKING" then return end
 
-  local changed, nearestByTitle, nearestByID = nil, {}, {}
-  local xplayer, yplayer = GetPlayerMapPosition("player")
-  if xplayer ~= 0 or yplayer ~= 0 then
-    for _, point in ipairs(tracker.questPoints or {}) do
-      local x, y = (xplayer * 100 - point.x) * 1.5, yplayer * 100 - point.y
-      local distance = ceil(math.sqrt(x * x + y * y) * 100) / 100
-      if not nearestByTitle[point.title] or distance < nearestByTitle[point.title] then
-        nearestByTitle[point.title] = distance
-      end
-      if point.questid and (not nearestByID[point.questid] or distance < nearestByID[point.questid]) then
-        nearestByID[point.questid] = distance
-      end
-    end
-  end
-
-  -- Older maps and third-party pins can have no tracker point. Retain route
-  -- points as a fallback, but never let route display settings decide the
-  -- nearest order for ordinary active quest objectives.
-  for _, data in ipairs((pfQuest.route and pfQuest.route.coords) or {}) do
-    local pin, distance = data[3], data[4]
-    if pin and pin.node and distance then
-      for title, node in pairs(pin.node) do
-        if not nearestByTitle[title] then
-          nearestByTitle[title] = distance
-        end
-        if node.questid and not nearestByID[node.questid] then
-          nearestByID[node.questid] = distance
-        end
-      end
-    end
-  end
-
+  local reorder, relayout
+  local showDistance = pfQuest_config["trackerdistance"] ~= "0"
   for _, button in pairs(tracker.buttons) do
-    if not button.empty then
-      local distance = nearestByID[button.questid] or nearestByTitle[button.title]
+    if not button.empty and button.title then
+      local info = pfQuest.route:Resolve({ title = button.title, questid = button.questid, addon = "PFQUEST" })
+      local distance = info and info.distance
       if button.distance ~= distance then
         button.distance = distance
-        changed = true
+        reorder = GetQuestSortMode() == "distance"
       end
-    elseif button.distance then
-      button.distance = nil
+      local text = showDistance and pfQuest.route:FormatDistance(info) or ""
+      if button.disttext ~= text then
+        -- nur bei anderer Textlaenge neu anordnen, sonst zittert die Breite
+        if string.len(button.disttext or "") ~= string.len(text) then relayout = true end
+        button.disttext = text
+        button.dist:SetText(text)
+      end
     end
   end
-  if changed then
-    tracker.needsSort = true
-    -- Distance mode is live: request a deferred layout after movement changes
-    -- the nearest objective, rather than waiting for the next map refresh.
-    tracker:ScheduleLayout()
-  end
+  if reorder then tracker.needsSort = true end
+  if reorder or relayout then tracker:ScheduleLayout() end
 end
 
 tracker = CreateFrame("Frame", "pfQuestMapTracker", UIParent)
@@ -194,39 +177,15 @@ tracker:SetMovable(true)
 tracker:EnableMouse(true)
 tracker:SetClampedToScreen(true)
 
--- Map rendering registers every active quest coordinate. This intentionally
--- differs from route.coords: a tracker sort must include objectives even when
--- their route line, arrow, cluster, or endpoint display is disabled.
-function tracker.RegisterQuestPoint(title, node, x, y)
-  local id = tracker.buttonByTitle[TrackerTitleKey(title)]
-  local button = id and tracker.buttons[id]
-  if not button or button.empty then return end
-
-  tracker.questPoints = tracker.questPoints or {}
-  table.insert(tracker.questPoints, {
-    title = title,
-    questid = button.questid or node.questid,
-    x = x,
-    y = y,
-  })
-end
+-- Die Karte meldet hier jeden Questpunkt. Entfernungen kommen inzwischen aus
+-- targets.lua; der Aufruf bleibt fuer Erweiterungen erhalten.
+function tracker.RegisterQuestPoint() end
 
 tracker:RegisterEvent("PLAYER_ENTERING_WORLD")
-tracker:SetScript("OnEvent", function()
-  -- update font sizes according to config
-  fontsize = tonumber(pfQuest_config["trackerfontsize"]) or 12
-  entryheight = ceil(fontsize * 1.6)
-
-  -- restore tracker state
-  if pfQuest_config["showtracker"] and pfQuest_config["showtracker"] == "0" then
-    this:Hide()
-  else
-    this:Show()
-  end
-end)
-
 tracker:SetScript("OnMouseDown", function()
-  if not pfQuest_config.lock then
+  if arg1 == "RightButton" then
+    tracker.ShowMenu()
+  elseif not IsLocked() then
     this:StartMoving()
   end
 end)
@@ -276,20 +235,20 @@ tracker:SetScript("OnUpdate", function()
   local content = tracker.buttons[1] and not tracker.buttons[1].empty and true or nil
   local goal = (content and not MouseIsOver(this)) and 0 or not content and not MouseIsOver(this) and 0.5 or 1
   if ceil(alpha * 10) ~= ceil(goal * 10) then
-    this.backdrop:SetAlpha(alpha + ((goal - alpha) > 0 and 0.1 or (goal - alpha) < 0 and -0.1 or 0))
+    alpha = alpha + ((goal - alpha) > 0 and 0.1 or (goal - alpha) < 0 and -0.1 or 0)
+    this.backdrop:SetAlpha(alpha)
+    -- Kopfzeile und Knoepfe teilen sich den Platz
+    this.header:SetAlpha(1 - alpha)
   end
 
   if pfQuestCompat.QuestWatchFrame:IsShown() then
     pfQuestCompat.QuestWatchFrame:Hide()
   end
 
-  if tracker.mode == "QUEST_TRACKING" and GetQuestSortMode() == "distance" then
-    if not this.distanceTick or this.distanceTick < GetTime() then
-      this.distanceTick = GetTime() + 0.2
-      UpdateQuestDistances()
-    end
-  else
-    this.distanceTick = nil
+  if (this.distanceTick or 0) < GetTime() then
+    this.distanceTick = GetTime() + 0.5
+    UpdateQuestDistances()
+    tracker.UpdateHeader()
   end
 end)
 
@@ -330,6 +289,7 @@ tracker:SetScript("OnHide", function()
 end)
 
 tracker.buttons = {}
+tracker.groups = {}
 tracker.buttonByTitle = {} -- reverse map: title → button index, for O(1) duplicate detection
 tracker.mode = "QUEST_TRACKING"
 
@@ -338,6 +298,40 @@ tracker.backdrop:SetAllPoints(tracker)
 tracker.backdrop.bg = tracker.backdrop:CreateTexture(nil, "BACKGROUND")
 tracker.backdrop.bg:SetTexture(0, 0, 0, 0.2)
 tracker.backdrop.bg:SetAllPoints()
+
+-- Ruhezustand der Kopfzeile: Zahl der Quests und wem der Pfeil folgt.
+tracker.header = CreateFrame("Frame", nil, tracker)
+tracker.header:SetPoint("TOPLEFT", 0, 0)
+tracker.header:SetPoint("TOPRIGHT", 0, 0)
+tracker.header:SetHeight(panelheight)
+tracker.header.text = tracker.header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+tracker.header.text:SetFont(pfUI.font_default, 11, "OUTLINE")
+tracker.header.text:SetPoint("LEFT", 4, 0)
+tracker.header.text:SetJustifyH("LEFT")
+tracker.header.text:SetTextColor(0.75, 0.75, 0.75)
+
+function tracker.UpdateHeader()
+  local text
+  if tracker.mode == "QUEST_TRACKING" then
+    local quests, ready = 0, 0
+    for _, button in pairs(tracker.buttons) do
+      if not button.empty then
+        quests = quests + 1
+        if button.perc == 100 then ready = ready + 1 end
+      end
+    end
+    text = string.format("%s %d", pfQuest_Loc["Quests"], quests)
+    if ready > 0 then text = text .. "  |cff55dd55" .. ready .. " " .. pfQuest_Loc["ready"] .. "|r" end
+  elseif tracker.mode == "GIVER_TRACKING" then
+    text = pfQuest_Loc["Quest Givers"]
+  else
+    text = pfQuest_Loc["Search Results"]
+  end
+  if tracker.header.shown ~= text then
+    tracker.header.shown = text
+    tracker.header.text:SetText(text)
+  end
+end
 
 do -- button panel
   tracker.panel = CreateFrame("Frame", nil, tracker.backdrop)
@@ -421,30 +415,26 @@ do -- button panel
   tracker.btnsort:SetScript("OnLeave", HideTooltip)
   tracker.btnsort:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   tracker.btnsort:SetScript("OnClick", function()
-    if arg1 == "RightButton" and GetQuestSortMode() == "level" then
-      pfQuest_config["trackerquestsortreverse"] = IsLevelSortAscending() and "0" or "1"
-      UpdateSortButton()
-      tracker.needsSort = true
-      tracker:DoLayout()
+    if arg1 == "RightButton" then
+      if GetQuestSortMode() == "level" then
+        pfQuest_config["trackerquestsortreverse"] = IsLevelSortAscending() and "0" or "1"
+      end
+      tracker.ApplySort()
       return
     end
-
-    pfQuest_config["trackerquestsort"] = GetQuestSortMode() == "distance" and "level" or "distance"
-    UpdateSortButton()
-    tracker.needsSort = true
-    -- Nearest-first is an explicit action: calculate the current map's
-    -- route distances now instead of waiting for the route's movement tick.
-    if pfQuest.route and pfQuest.route.UpdateDistances then
-      pfQuest.route:UpdateDistances()
+    local current = GetQuestSortMode()
+    for index, mode in ipairs(SORT_MODES) do
+      if mode == current then
+        pfQuest_config["trackerquestsort"] = SORT_MODES[math.mod(index, getn(SORT_MODES)) + 1]
+        break
+      end
     end
-    UpdateQuestDistances()
-    tracker.distanceTick = GetTime() + 0.2
-    tracker:DoLayout()
+    tracker.ApplySort()
   end)
 
   tracker.btnclose = CreateButton("close", "TOPRIGHT", pfQuest_Loc["Close Tracker"], function()
     DEFAULT_CHAT_FRAME:AddMessage(
-      pfQuest_Loc["|cff33ffccpf|cffffffffQuest: Tracker is now hidden. Type `/db tracker` to show."]
+      "|cffffcc00Wegweiser|r: " .. pfQuest_Loc["Tracker hidden. Type /ww tracker to show it again."]
     )
     tracker:Hide()
   end)
@@ -467,6 +457,52 @@ do -- button panel
   end)
 end
 
+function tracker.ApplySort()
+  UpdateSortButton()
+  UpdateQuestDistances()
+  tracker.needsSort = true
+  tracker.DoLayout()
+end
+
+local function SetAllExpanded(state)
+  for _, button in pairs(tracker.buttons) do
+    if not button.empty and button.title then
+      expand_states[button.title] = state
+      manual_expand_states[button.title] = true
+      tracker.ButtonEvent(button)
+    end
+  end
+end
+
+-- Rechtsklick auf Rand oder Kopfzeile
+function tracker.ShowMenu()
+  local entries = { { text = pfQuest_Loc["Sorted by"], header = true } }
+  for _, mode in ipairs(SORT_MODES) do
+    local mode = mode
+    table.insert(entries, { text = SORT_NAMES[mode], checked = GetQuestSortMode() == mode, func = function()
+      pfQuest_config["trackerquestsort"] = mode
+      tracker.ApplySort()
+    end })
+  end
+  table.insert(entries, "-")
+  table.insert(entries, { text = pfQuest_Loc["Expand all"], func = function() SetAllExpanded(1) end })
+  table.insert(entries, { text = pfQuest_Loc["Collapse all"], func = function() SetAllExpanded(0) end })
+  table.insert(entries, { text = pfQuest_Loc["Lock position"], checked = IsLocked(), func = function()
+    pfQuest_config["trackerlock"] = IsLocked() and "0" or "1"
+  end })
+  table.insert(entries, "-")
+  table.insert(entries, { text = pfQuest_Loc["Choose arrow quest"], func = function() pfQuest:ShowArrowMenu() end })
+  table.insert(entries, { text = pfQuest_Loc["Settings"], func = function() pfQuestConfig:ShowPage("tracker") end })
+  pfQuest:ShowMenu(entries)
+end
+
+-- Zeile der Pfeil-Quest kennzeichnen
+function tracker.UpdateTargets()
+  for _, button in pairs(tracker.buttons) do
+    if not button.empty and button.title then tracker.ButtonUpdate(button) end
+  end
+end
+
 function tracker.ButtonEnter()
   pfMap.highlight = this.title
   tracker.ButtonUpdate(this)
@@ -482,6 +518,13 @@ end
 function tracker.ButtonUpdate(button)
   local button = button or this
   local alpha = tonumber((pfQuest_config["trackeralpha"] or 0.2)) or 0.2
+
+  -- Farbstreifen in der Markerfarbe, Pfeilsymbol fuer das aktuelle Ziel
+  local target = pfQuest.route.target
+  if target and target.title == button.title then button.mark:Show() else button.mark:Hide() end
+  if button.node then
+    button.strip:SetTexture(pfMap.str2rgb(button.title))
+  end
 
   if not button.alpha or button.alpha ~= alpha then
     button.bg:SetTexture(0, 0, 0, alpha)
@@ -502,20 +545,18 @@ function tracker.ButtonUpdate(button)
   end
 end
 
+function tracker.ToggleExpand(button)
+  expand_states[button.title] = expand_states[button.title] == 1 and 0 or 1
+  manual_expand_states[button.title] = true
+  tracker.ButtonEvent(button)
+end
+
 function tracker.ButtonClick()
   if arg1 == "RightButton" then
-    for questid, data in pairs(pfQuest.questlog) do
-      if data.title == this.title then
-        -- show questlog
-        HideUIPanel(QuestLogFrame)
-        SelectQuestLogEntry(data.qlogid)
-        ShowUIPanel(QuestLogFrame)
-        break
-      end
-    end
+    pfQuest:ShowQuestMenu(this.title, this.node)
   elseif IsShiftKeyDown() then
     -- mark as done if node is quest and not in questlog
-    if this.node.questid and not this.node.qlogid then
+    if this.node.questid and not this.node.qlogid and tracker.mode == "GIVER_TRACKING" then
       -- mark as done in history
       pfQuest_history[this.node.questid] = { time(), UnitLevel("player") }
       UIErrorsFrame:AddMessage(
@@ -530,34 +571,25 @@ function tracker.ButtonClick()
     pfMap:UpdateNodes()
 
     pfQuest.updateQuestGivers = true
-  elseif IsControlKeyDown() and not WorldMapFrame:IsShown() then
-    -- show world map
-    if ToggleWorldMap then
-      -- vanilla & tbc
-      ToggleWorldMap()
-    else
-      -- wotlk
-      WorldMapFrame:Show()
-    end
-  elseif IsControlKeyDown() and pfQuest_config["spawncolors"] == "0" then
-    -- switch color
-    pfQuest_colors[this.title] = { pfMap.str2rgb(this.title .. GetTime()) }
-    pfMap:RefreshPinColor(this.title)
-    pfMap:UpdateNodes()
-  elseif expand_states[this.title] == 0 then
-    expand_states[this.title] = 1
-    manual_expand_states[this.title] = true
-    tracker.ButtonEvent(this)
-  elseif expand_states[this.title] == 1 then
-    expand_states[this.title] = 0
-    manual_expand_states[this.title] = true
-    tracker.ButtonEvent(this)
+  elseif IsControlKeyDown() then
+    -- Karte in der Zone oeffnen, in der die Quest wirklich liegt
+    pfQuest:ShowQuestOnMap(this.questid, this.title, this.node.addon)
+  elseif pfQuest.route.target and pfQuest.route.target.title == this.title then
+    pfQuest.route:ClearTarget()
+  elseif tracker.mode == "QUEST_TRACKING" then
+    pfQuest.route:SetQuest(this.questid, this.title)
+  else
+    pfQuest.route.SetTarget({ title = this.title, questid = this.node.questid, addon = this.node.addon })
   end
 end
 
 local function trackersort(a, b)
   if a.empty then
     return false
+  elseif b.empty then
+    return true
+  elseif tracker.mode == "QUEST_TRACKING" and GetQuestSortMode() == "zone" and a.zonekey ~= b.zonekey then
+    return (a.zonekey or "") < (b.zonekey or "")
   elseif (a.tracked and 1 or -1) ~= (b.tracked and 1 or -1) then
     return (a.tracked and 1 or -1) > (b.tracked and 1 or -1)
   elseif tracker.mode == "QUEST_TRACKING" and GetQuestSortMode() == "distance"
@@ -626,6 +658,7 @@ function tracker.ButtonEvent(self)
     self.icon:SetTexture(pfQuestConfig.path .. "\\img\\node")
     self.icon:SetVertexColor(pfMap.str2rgb(title))
   end
+  self.fold:Hide()
 
   if tracker.mode == "QUEST_TRACKING" then
     local qlogid = pfQuest.questlog[qid] and pfQuest.questlog[qid].qlogid or 0
@@ -680,8 +713,21 @@ function tracker.ButtonEvent(self)
       percent = cur / max * 100
     end
 
+    -- Angefangene Quests stehen von selbst offen, bis man sie zuklappt.
+    if not manual_expand_states[title] and percent > 0 and percent < 100 then
+      expanded = true
+      expand_states[title] = 1
+    elseif not manual_expand_states[title] and percent == 100 then
+      expanded = pfQuest_config["trackerexpand"] == "1"
+      expand_states[title] = expanded and 1 or 0
+    end
+    if objectives and objectives > 0 then
+      self.fold.label:SetText(expanded and "-" or "+")
+      self.fold:Show()
+    end
+
     -- expand button to show objectives
-    if objectives and (expanded or (percent > 0 and percent < 100)) then
+    if objectives and expanded then
       self:SetHeight(entryheight + objectives * fontsize)
 
       for i = 1, objectives, 1 do
@@ -694,17 +740,21 @@ function tracker.ButtonEvent(self)
           self.objectives[i] = self:CreateFontString(nil, "HIGH", "GameFontNormal")
           self.objectives[i]:SetFont(pfUI.font_default, fontsize)
           self.objectives[i]:SetJustifyH("LEFT")
-          self.objectives[i]:SetPoint("TOPLEFT", 20, -fontsize * i - 6)
-          self.objectives[i]:SetPoint("TOPRIGHT", -10, -fontsize * i - 6)
+          self.objectives[i]:SetPoint("TOPLEFT", 36, -fontsize * i - 6)
+          self.objectives[i]:SetPoint("TOPRIGHT", -6, -fontsize * i - 6)
         end
 
-        if objNum and objNeeded then
+        if done then
+          -- Erledigtes tritt zurueck, Offenes bleibt hell
+          self.objectives[i]:SetTextColor(0.45, 0.62, 0.45)
+          self.objectives[i]:SetText(text)
+        elseif objNum and objNeeded then
           local r, g, b = pfMap.tooltip:GetColor(objNum, objNeeded)
-          self.objectives[i]:SetTextColor(r + 0.2, g + 0.2, b + 0.2)
-          self.objectives[i]:SetText(string.format("|cffffffff- %s:|r %s/%s", obj, objNum, objNeeded))
+          self.objectives[i]:SetTextColor(min(1, r + 0.2), min(1, g + 0.2), min(1, b + 0.2))
+          self.objectives[i]:SetText(string.format("%s/%s |cffffffff%s|r", objNum, objNeeded, obj))
         else
-          self.objectives[i]:SetTextColor(0.8, 0.8, 0.8)
-          self.objectives[i]:SetText("|cffffffff- " .. text)
+          self.objectives[i]:SetTextColor(1, 1, 1)
+          self.objectives[i]:SetText(text)
         end
 
         self.objectives[i]:Show()
@@ -722,12 +772,20 @@ function tracker.ButtonEvent(self)
     -- quest as an unset value.
     self.level = tonumber(level)
     self.perc = percent
-    self.text:SetText(
-      string.format("%s%s |cffaaaaaa(%s%s%%|cffaaaaaa)|r", showlevel, title or "", colorperc or "", ceil(percent))
-    )
+    if percent == 100 then
+      self.text:SetText(showlevel .. (title or "") .. " |cff55dd55" .. pfQuest_Loc["ready"] .. "|r")
+    elseif percent > 0 then
+      self.text:SetText(string.format("%s%s %s%d%%|r", showlevel, title or "", colorperc or "", ceil(percent)))
+    else
+      self.text:SetText(showlevel .. (title or ""))
+    end
+    local zone = questZones[title] or ""
+    -- die eigene Zone zuerst, danach alphabetisch
+    self.zone = zone
+    self.zonekey = (zone == GetRealZoneText() and "0" or "1") .. zone
     self.text:SetTextColor(color.r, color.g, color.b)
     self.tooltip =
-      pfQuest_Loc["|cff33ffcc<Click>|r Unfold/Fold Objectives\n|cff33ffcc<Right-Click>|r Show In QuestLog\n|cff33ffcc<Ctrl-Click>|r Show Map / Toggle Color\n|cff33ffcc<Shift-Click>|r Hide Nodes"]
+      pfQuest_Loc["|cff33ffcc<Click>|r Point Arrow Here\n|cff33ffcc<Right-Click>|r All Actions\n|cff33ffcc<Ctrl-Click>|r Show On Map\n|cff33ffcc<Shift-Click>|r Hide Markers"]
   elseif tracker.mode == "GIVER_TRACKING" then
     local level = node.qlvl or node.level or UnitLevel("player")
     local color = pfQuestCompat.GetDifficultyColor(level)
@@ -747,12 +805,12 @@ function tracker.ButtonEvent(self)
     self.text:SetText(showlevel .. title)
     self.level = tonumber(level)
     self.tooltip =
-      pfQuest_Loc["|cff33ffcc<Ctrl-Click>|r Show Map / Toggle Color\n|cff33ffcc<Shift-Click>|r Mark As Done"]
+      pfQuest_Loc["|cff33ffcc<Click>|r Point Arrow Here\n|cff33ffcc<Right-Click>|r All Actions\n|cff33ffcc<Ctrl-Click>|r Show On Map\n|cff33ffcc<Shift-Click>|r Mark As Done"]
   elseif tracker.mode == "DATABASE_TRACKING" then
     self.text:SetText(title)
     self.text:SetTextColor(1, 1, 1, 1)
     self.text:SetTextColor(pfMap.str2rgb(title))
-    self.tooltip = pfQuest_Loc["|cff33ffcc<Ctrl-Click>|r Show Map / Toggle Color\n|cff33ffcc<Shift-Click>|r Hide Nodes"]
+    self.tooltip = pfQuest_Loc["|cff33ffcc<Click>|r Point Arrow Here\n|cff33ffcc<Right-Click>|r All Actions\n|cff33ffcc<Ctrl-Click>|r Show On Map\n|cff33ffcc<Shift-Click>|r Hide Markers"]
   end
 
   -- Mark for sort instead of sorting immediately (deferred)
@@ -785,11 +843,12 @@ function tracker.ApplyAppearance(changes)
     if not button.empty and button.title then
       if changes.trackerfontsize then
         button.text:SetFont(pfUI.font_default, fontsize)
+        button.dist:SetFont(pfUI.font_default, fontsize - 1)
         for index, objective in pairs(button.objectives or {}) do
           objective:SetFont(pfUI.font_default, fontsize)
           objective:ClearAllPoints()
-          objective:SetPoint("TOPLEFT", button, "TOPLEFT", 20, -fontsize * index - 6)
-          objective:SetPoint("TOPRIGHT", button, "TOPRIGHT", -10, -fontsize * index - 6)
+          objective:SetPoint("TOPLEFT", button, "TOPLEFT", 36, -fontsize * index - 6)
+          objective:SetPoint("TOPRIGHT", button, "TOPRIGHT", -6, -fontsize * index - 6)
         end
       end
       if refreshContent then
@@ -804,6 +863,7 @@ end
 
 function tracker.DoLayout()
   -- Sort all tracker entries if needed
+  local grouped = tracker.mode == "QUEST_TRACKING" and GetQuestSortMode() == "zone"
   if tracker.needsSort then
     sort(tracker.buttons, trackersort)
     tracker.needsSort = nil
@@ -822,14 +882,36 @@ function tracker.DoLayout()
   end
 
   local visibleQuests = tracker.mode == "QUEST_TRACKING" and ReadQuestLogVisibility() or nil
+  tracker.UpdateHeader()
   tracker.visibleQuests = visibleQuests
 
   -- resize window and align buttons
   local height = panelheight
-  local width = 100
+  local width = 130
+  local limit = max(150, tonumber(pfQuest_config["trackerwidth"]) or 300)
+  local group, groups = nil, 0
 
   for bid = 1, getn(tracker.buttons) do
     local button = tracker.buttons[bid]
+
+    -- Zonenueberschrift
+    if grouped and not button.empty and (not visibleQuests or visibleQuests[button.title]) and button.zone ~= group then
+      group = button.zone
+      groups = groups + 1
+      local caption = tracker.groups[groups]
+      if not caption then
+        caption = tracker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        caption:SetJustifyH("LEFT")
+        tracker.groups[groups] = caption
+      end
+      caption:SetFont(pfUI.font_default, fontsize)
+      caption:SetTextColor(1, 0.82, 0)
+      caption:SetText(group ~= "" and group or pfQuest_Loc["Other"])
+      caption:ClearAllPoints()
+      caption:SetPoint("TOPLEFT", tracker, "TOPLEFT", 4, -height - 4)
+      caption:Show()
+      height = height + fontsize + 6
+    end
     button:ClearAllPoints()
     button:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", 0, -height)
     button:SetPoint("TOPLEFT", tracker, "TOPLEFT", 0, -height)
@@ -838,14 +920,17 @@ function tracker.DoLayout()
       height = height + button:GetHeight()
 
       -- Cache GetStringWidth result (avoid calling twice)
-      local textWidth = button.text:GetStringWidth()
+      local distWidth = button.dist:GetText() and button.dist:GetStringWidth() or 0
+      local textWidth = button.text:GetStringWidth() + distWidth + 48
       if textWidth > width then
         width = textWidth
       end
+      -- Titel endet vor der Entfernung, sonst ueberlappen beide
+      button.text:SetPoint("TOPRIGHT", -distWidth - 10, -4)
 
       for id, objective in pairs(button.objectives) do
         if objective:IsShown() then
-          local objWidth = objective:GetStringWidth()
+          local objWidth = objective:GetStringWidth() + 44
           if objWidth > width then
             width = objWidth
           end
@@ -856,7 +941,9 @@ function tracker.DoLayout()
     end
   end
 
-  width = min(width, 300) + 30
+  for id = groups + 1, getn(tracker.groups) do tracker.groups[id]:Hide() end
+
+  width = min(width, limit)
   tracker:SetHeight(height)
   tracker:SetWidth(width)
 end
@@ -940,7 +1027,8 @@ function tracker.ButtonAdd(title, node)
     end
   end
 
-  if id > 25 then
+  -- Das Questlog passt immer ganz hinein, Questgeber und Suchtreffer nicht.
+  if id > (tracker.mode == "QUEST_TRACKING" and 40 or 25) then
     return
   end
 
@@ -954,16 +1042,50 @@ function tracker.ButtonAdd(title, node)
     tracker.buttons[id].bg:SetAllPoints()
     tracker.buttons[id].bg:SetAlpha(0)
 
-    tracker.buttons[id].text = tracker.buttons[id]:CreateFontString("pfQuestIDButton", "HIGH", "GameFontNormal")
-    tracker.buttons[id].text:SetFont(pfUI.font_default, fontsize)
-    tracker.buttons[id].text:SetJustifyH("LEFT")
-    tracker.buttons[id].text:SetPoint("TOPLEFT", 16, -4)
-    tracker.buttons[id].text:SetPoint("TOPRIGHT", -10, -4)
+    local row = tracker.buttons[id]
+    row.text = row:CreateFontString("pfQuestIDButton", "OVERLAY", "GameFontNormal")
+    row.text:SetFont(pfUI.font_default, fontsize)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetPoint("TOPLEFT", 32, -4)
+    row.text:SetPoint("TOPRIGHT", -10, -4)
 
-    tracker.buttons[id].icon = tracker.buttons[id]:CreateTexture(nil, "BORDER")
-    tracker.buttons[id].icon:SetPoint("TOPLEFT", 2, -4)
-    tracker.buttons[id].icon:SetWidth(12)
-    tracker.buttons[id].icon:SetHeight(12)
+    row.icon = row:CreateTexture(nil, "BORDER")
+    row.icon:SetPoint("TOPLEFT", 17, -4)
+    row.icon:SetWidth(12)
+    row.icon:SetHeight(12)
+
+    row.strip = row:CreateTexture(nil, "BORDER")
+    row.strip:SetPoint("TOPLEFT", 0, -2)
+    row.strip:SetPoint("BOTTOMLEFT", 0, 2)
+    row.strip:SetWidth(2)
+
+    -- Pfeil links ausserhalb der Zeile verdeckt nichts und bleibt auch bei
+    -- langen Titeln sichtbar
+    row.mark = row:CreateTexture(nil, "OVERLAY")
+    row.mark:SetTexture(pfQuestConfig.path .. "\\img\\tracker_arrow")
+    row.mark:SetVertexColor(1, 0.82, 0)
+    row.mark:SetPoint("TOPRIGHT", row, "TOPLEFT", -1, -3)
+    row.mark:SetWidth(14)
+    row.mark:SetHeight(14)
+    row.mark:Hide()
+
+    row.dist = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.dist:SetFont(pfUI.font_default, fontsize - 1)
+    row.dist:SetJustifyH("RIGHT")
+    row.dist:SetPoint("TOPRIGHT", -4, -4)
+    row.dist:SetTextColor(0.75, 0.75, 0.75)
+
+    row.fold = CreateFrame("Button", nil, row)
+    row.fold:SetPoint("TOPLEFT", 3, -2)
+    row.fold:SetWidth(14)
+    row.fold:SetHeight(16)
+    row.fold.label = row.fold:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.fold.label:SetFont(pfUI.font_default, 13)
+    row.fold.label:SetTextColor(0.8, 0.8, 0.8)
+    row.fold.label:SetAllPoints()
+    row.fold:SetScript("OnClick", function() tracker.ToggleExpand(this:GetParent()) end)
+    row.fold:SetScript("OnEnter", function() this.label:SetTextColor(1, 0.82, 0) end)
+    row.fold:SetScript("OnLeave", function() this.label:SetTextColor(0.8, 0.8, 0.8) end)
 
     tracker.buttons[id]:RegisterEvent("QUEST_WATCH_UPDATE")
     tracker.buttons[id]:RegisterEvent("QUEST_LOG_UPDATE")
@@ -993,11 +1115,13 @@ end
 
 function tracker.Reset()
   tracker:SetHeight(panelheight)
-  tracker.questPoints = {}
+  ReadQuestZones()
   for id, button in pairs(tracker.buttons) do
     button.level = nil
     button.title = nil
     button.perc = nil
+    button.disttext = nil
+    button.dist:SetText("")
     button.empty = true
     button:SetHeight(0)
     button:Hide()
@@ -1036,6 +1160,7 @@ function tracker.Reset()
       end
     end
   end
+  UpdateQuestDistances()
   -- Note: DoLayout is called by UpdateNodes after all ButtonAdd calls complete
 end
 

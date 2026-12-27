@@ -1,4 +1,4 @@
-local objectiveState = {}
+if WW_Blocked then return end local objectiveState = {}
 
 local function GetQuestIdByTitle(questTitle)
     if not questTitle or not pfDB or not pfDB["quests"] or not pfDB["quests"]["enUS"] then
@@ -271,31 +271,31 @@ local function SetupAnnounceCommands()
             if arg2local == "finished" then
                 if arg3local == "on" then
                     pfQuest_config["announceFinished"] = "1"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Finished quest announcements enabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Finished quest announcements enabled")
                     return
                 elseif arg3local == "off" then
                     pfQuest_config["announceFinished"] = "0"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Finished quest announcements disabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Finished quest announcements disabled")
                     return
                 end
             elseif arg2local == "remaining" then
                 if arg3local == "on" then
                     pfQuest_config["announceRemaining"] = "1"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Remaining quest announcements enabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Remaining quest announcements enabled")
                     return
                 elseif arg3local == "off" then
                     pfQuest_config["announceRemaining"] = "0"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Remaining quest announcements disabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Remaining quest announcements disabled")
                     return
                 end
             elseif arg2local == "item" then
                 if arg3local == "on" then
                     pfQuest_config["announceShowItem"] = "1"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Item links in announcements enabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Item links in announcements enabled")
                     return
                 elseif arg3local == "off" then
                     pfQuest_config["announceShowItem"] = "0"
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Item links in announcements disabled")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Item links in announcements disabled")
                     return
                 end
             elseif arg2local == "test" then
@@ -303,11 +303,11 @@ local function SetupAnnounceCommands()
                 if fakeMessage then
                     OnQuestUpdate(fakeMessage, true)
                 else
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r: Usage: /pfdb announce test ItemName: 3/10")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r: Usage: /pfdb announce test ItemName: 3/10")
                 end
                 return
             elseif not arg2local then
-                DEFAULT_CHAT_FRAME:AddMessage("|cff33ffccpf|cffffffffQuest|r Announce commands:")
+                DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00Wegweiser|r Announce commands:")
                 DEFAULT_CHAT_FRAME:AddMessage("  /pfdb announce finished on|off")
                 DEFAULT_CHAT_FRAME:AddMessage("  /pfdb announce remaining on|off")
                 DEFAULT_CHAT_FRAME:AddMessage("  /pfdb announce item on|off")

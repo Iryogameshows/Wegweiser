@@ -1,4 +1,4 @@
-pfDB["quests-itemreq"]["data"] = {
+if WW_Blocked then return end pfDB["quests-itemreq"]["data"] = {
   [3467] = {
     [-1721] = 0,
   },
