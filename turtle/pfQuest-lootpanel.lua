@@ -527,6 +527,11 @@ local function RequestItemData(itemid)
   return true
 end
 
+-- fuer mobloot.lua
+pfQuestLoot.GetDrops = BuildDropsForUnit
+pfQuestLoot.GetItemVisualInfo = GetItemVisualInfo
+pfQuestLoot.RequestItemData = RequestItemData
+
 panel:SetScript("OnUpdate", function()
   pendingQualityElapsed = pendingQualityElapsed + (arg1 or 0)
   if pendingQualityElapsed < 0.5 then return end

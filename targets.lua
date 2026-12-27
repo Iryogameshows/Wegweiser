@@ -212,6 +212,11 @@ end
 
 local function SetTargetData(target)
   if target and route:IsQuestActive(target.questid) then target.seen = true end
+  -- eigens fuer den Pfeil gesetzte Questgeber wieder entfernen
+  local old = route.target
+  if old and old.temporary and (not target or target.title ~= old.title) then
+    pfMap:DeleteNode("PFDB", old.title)
+  end
   route.target = target
   -- sofort bestimmen: im Stand rechnet die Route sonst nur einmal je Sekunde
   route.resolved = target and route:Resolve(target) or nil
@@ -257,6 +262,7 @@ route.SetTarget = function(node, title)
     addon = meta.addon or node.addon or "PFQUEST",
     map = node.mapid,
     coord = node.mapcoord,
+    temporary = node.temporary,
   }
   route:Skip(target.questid, title, nil)
   SetTargetData(target)
@@ -355,6 +361,11 @@ keeper:SetScript("OnUpdate", function()
     if not target.seen then
       target.seen = true
       target.coord = nil
+      if target.temporary then
+        pfMap:DeleteNode("PFDB", target.title)
+        target.temporary, target.addon = nil, "PFQUEST"
+        pfMap.queue_update = GetTime()
+      end
       pfQuest_config["arrowquest"] = { id = target.questid, title = target.title }
       if pfQuest.tracker and pfQuest.tracker.UpdateTargets then pfQuest.tracker.UpdateTargets() end
     end

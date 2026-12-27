@@ -17,6 +17,8 @@ SlashCmdList["PFDB"] = function(input, editbox)
     DEFAULT_CHAT_FRAME:AddMessage("Wegweiser (v" .. pfQuestConfig.version .. "):")
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff lock |cffcccccc - " .. pfQuest_Loc["Lock map tracker"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff tracker |cffcccccc - " .. pfQuest_Loc["Show map tracker"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff list |cffcccccc - " .. pfQuest_Loc["Show all quests of the zone on the map"])
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff loot |cffcccccc - " .. pfQuest_Loc["Show the loot of your target"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff journal |cffcccccc - " .. pfQuest_Loc["Show quest journal"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff arrow |cffcccccc - " .. pfQuest_Loc["Show or hide the arrow"])
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ffcc/ww|cffffffff arrow next|prev|auto|<quest> |cffcccccc - " .. pfQuest_Loc["Choose the quest the arrow follows"])
@@ -353,6 +355,18 @@ SlashCmdList["PFDB"] = function(input, editbox)
     DEFAULT_CHAT_FRAME:AddMessage(
       "Wegweiser Tracker: " .. (pfQuest_config["trackerlock"] == "1" and "Locked" or "Unlocked")
     )
+    return
+  end
+
+  -- argument: list
+  if arg1 == "list" then
+    pfQuest:ToggleQuestList()
+    return
+  end
+
+  -- argument: loot
+  if arg1 == "loot" then
+    pfQuest:ShowUnitLoot("target")
     return
   end
 

@@ -215,11 +215,15 @@ local function AddQuestEntries(entries, title, node, target)
 
   insert(entries, "-")
   local info = route:Resolve({ title = title, questid = questid, addon = addon })
+  local place = info and info.entry.map or tonumber(questid) and pfQuest.questinfo:GetZones(tonumber(questid))[1]
   insert(entries, {
     text = L["Show on map"],
-    value = info and pfMap:GetMapNameByID(info.entry.map) or L["no known location"],
-    func = info and function() pfMap:ShowMapID(info.entry.map) end or nil,
+    value = place and pfMap:GetMapNameByID(place) or L["no known location"],
+    func = place and function() pfMap:ShowMapID(place) end or nil,
   })
+  if tonumber(questid) then
+    insert(entries, { text = L["Details, rewards and quest chain"], func = function() pfQuest:ShowQuestDetails(tonumber(questid)) end })
+  end
   if data then
     insert(entries, { text = L["Open in quest log"], func = function() pfQuest:OpenQuestLog(questid, title) end })
   end
@@ -277,9 +281,9 @@ function pfMap:NodeMenu(frame)
   pfQuest:ShowMenu(entries)
 end
 
-function pfQuest:ShowQuestMenu(title, node)
+function pfQuest:ShowQuestMenu(title, node, target)
   local entries = { { text = title, header = true } }
-  AddQuestEntries(entries, title, node)
+  AddQuestEntries(entries, title, node, target)
   pfQuest:ShowMenu(entries)
 end
 

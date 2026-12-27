@@ -221,6 +221,18 @@ pfQuest_defconfig = {
   { text = L["Include Quest Starters"], default = "0", type = "checkbox", config = "routestarter" },
   { text = L["Show Route On Minimap"], default = "0", type = "checkbox", config = "routeminimap" },
 
+  { text = L["Quest Information"], default = nil, type = "header", page = "questing" },
+  { text = L["Quest List On The World Map"], default = "1", type = "checkbox", config = "maplist", tooltip = L["Button on the map that opens a list of all quests in the shown zone, sorted by quest chain."] },
+  { text = L["Show Finished Quests In The List"], default = "1", type = "checkbox", config = "listdone" },
+  { text = L["Show Rewards In Tooltips"], default = "1", type = "checkbox", config = "rewardtips" },
+
+  { text = L["Creature Loot"], default = nil, type = "header", page = "features" },
+  { text = L["Show Loot In Creature Tooltips"], default = "1", type = "checkbox", config = "loottips", tooltip = L["Hold Ctrl+Alt over a creature to open the complete list."] },
+  { text = L["Number Of Items"], default = "5", type = "number", config = "lootlines", min = 1, max = 15, step = 1 },
+  { text = L["Minimum Quality"], default = "0", type = "choice", config = "lootquality", choices = {
+    { "0", L["Poor"] }, { "1", L["Common"] }, { "2", L["Uncommon"] }, { "3", L["Rare"] }, { "4", L["Epic"] },
+  } },
+
   { text = L["Data & Reset"], default = nil, type = "header", page = "general" },
   { text = L["Reset Configuration"], default = "1", type = "button", func = reset.config },
   { text = L["Reset Quest History"], default = "1", type = "button", func = reset.history },
@@ -502,7 +514,10 @@ local function ApplyNewSetting(config)
     if pfQuest.route then pfQuest.route.recalculate = true end
   elseif config == "arrowdim" then
     pfQuestConfig:RequestRefresh("map")
-  elseif config ~= "trackerlock" then
+  elseif config == "maplist" or config == "listdone" then
+    if pfQuest.RefreshQuestList then pfQuest:RefreshQuestList() end
+  elseif config ~= "trackerlock" and config ~= "rewardtips" and config ~= "loottips"
+    and config ~= "lootlines" and config ~= "lootquality" then
     return nil
   end
   return true

@@ -1,10 +1,13 @@
 # Wegweiser
 
 Questhelfer für WoW 1.12 (OctoWoW / Turtle). Eigenständiges Addon mit eigener
-Datenbank, ersetzt `pfQuest` und `pfQuest-turtle`.
+Datenbank, ersetzt `pfQuest`, `pfQuest-turtle` und `pfExtend`.
 
 Beruht auf [pfQuest](https://github.com/shagu/pfQuest) von Shagu, txtsd und Rivi
-(8.0.51) und pfQuest-turtle (1.0.39), MIT-Lizenz, siehe `LICENSE`.
+(8.0.51) und pfQuest-turtle (1.0.39), MIT-Lizenz, siehe `LICENSE`. Beute,
+Questketten und Belohnungen sind nach dem Vorbild von pfExtend (1.1.2, Cliencer
+und TinyStick) neu geschrieben; dessen Belohnungsdaten liegen in
+`db/rewards.lua`, siehe `LICENSE-pfExtend`.
 
 ## Einrichten
 
@@ -12,24 +15,30 @@ Beruht auf [pfQuest](https://github.com/shagu/pfQuest) von Shagu, txtsd und Rivi
 2. Beim ersten Anmelden **Switch now** drücken. Verlauf und Einstellungen aus
    pfQuest werden übernommen, pfQuest wird für diesen Charakter abgeschaltet.
    Das gilt je Charakter: mit jedem einmal anmelden.
-3. Danach können `pfQuest` und `pfQuest-turtle` gelöscht werden.
+3. Danach können `pfQuest`, `pfQuest-turtle` und `pfExtend` gelöscht werden.
 
 ## Bedienung
 
 | Wo | Aktion | Wirkung |
 |---|---|---|
 | Tracker | Klick auf Quest | Pfeil auf diese Quest, noch einmal: wieder nächstes Ziel |
-| Tracker | `+` / `-` | Aufgaben auf- und zuklappen |
+| Tracker | linker Rand einer Quest | Aufgaben auf- und zuklappen |
 | Tracker | Rechtsklick auf Quest | alle Aktionen |
 | Tracker | Rechtsklick auf Kopfzeile | Sortierung, Sperre, Einstellungen |
 | Karte | Klick auf Marker | Pfeil dorthin |
 | Karte | Rechtsklick | alle Aktionen |
+| Karte | Knopf „Quest List“ | alle Quests der Zone, nach Ketten eingerückt |
+| Questliste | Klick auf Quest | Pfeil zum Questgeber, bei fehlender Vorquest zu dieser |
+| Questliste, Tracker, Karte | Rechtsklick, „Details …“ | Text, Belohnungen, ganze Kette |
+| Questlog | Knopf „Info“ | dasselbe Fenster |
+| Gegner | Maus darauf | wahrscheinlichste Beute im Tooltip |
+| Gegner | Strg + Alt | ganze Beuteliste |
 | Pfeil | Mausrad | nächste / vorige Quest |
 | Pfeil | Rechtsklick | Quest auswählen |
 | Pfeil | Umschalt + Ziehen | verschieben |
 
 Befehle: `/ww`, `/ww arrow next|prev|auto|<Questname>`, `/ww tracker`,
-`/ww lock`, `/ww config`. Tastenbelegung im Spielmenü unter „Wegweiser“.
+`/ww list`, `/ww loot`, `/ww lock`, `/ww config`. Tastenbelegung im Spielmenü unter „Wegweiser“.
 
 ## Aufbau
 
@@ -37,6 +46,8 @@ Befehle: `/ww`, `/ww arrow next|prev|auto|<Questname>`, `/ww tracker`,
 - `targets.lua` welche Quest und welche Stelle der Pfeil ansteuert
 - `arrow.lua` der Pfeil, `route.lua` die Punktlinie auf der Karte
 - `tracker.lua`, `contextmenu.lua`, `config.lua` Oberfläche
+- `questinfo.lua` Ketten, Zustand, Belohnungen; `questlist.lua`,
+  `questdetails.lua`, `mobloot.lua` die Fenster dazu
 - `map.lua` Marker, Farben, Größen; `tools/marker.py` zeichnet die Symbole
 - `db/`, `turtle/` Datenbank und Turtle-Ergänzungen
 

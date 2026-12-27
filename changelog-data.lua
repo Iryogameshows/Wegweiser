@@ -1,4 +1,8 @@
 if WW_Blocked then return end pfQuestChangelog:Register("Wegweiser", {
+{ ["version"] = "1.1.0", ["date"] = "2026-12-27", ["notes"] = {
+"Replaces pfExtend: creature loot in tooltips, quest list with quest chains on the map, quest details with rewards.",
+"Tracker: the whole left side folds a quest, and every quest now has something to unfold."
+} },
 { ["version"] = "1.0.0", ["date"] = "2026-12-27", ["notes"] = {
 "First release, based on pfQuest 8.0.51 and pfQuest-turtle 1.0.39.",
 "Arrow: pick any quest by clicking it in the tracker, on the map or in the arrow menu. It leads across zones and shows yards and progress.",

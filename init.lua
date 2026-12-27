@@ -17,6 +17,7 @@ if IsAddOnLoaded("pfQuest") then
     OnAccept = function()
       DisableAddOn("pfQuest")
       DisableAddOn("pfQuest-turtle")
+      DisableAddOn("pfExtend") -- haengt an pfQuest, Ersatz ist eingebaut
       ReloadUI()
     end,
     timeout = 0,

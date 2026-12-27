@@ -11,6 +11,9 @@
   <Binding name="WEGWEISER_MENU">
     if not WW_Blocked then pfQuest:ShowArrowMenu() end
   </Binding>
+  <Binding name="WEGWEISER_LIST">
+    if not WW_Blocked then pfQuest:ToggleQuestList() end
+  </Binding>
   <Binding name="WEGWEISER_TRACKER">
     if not WW_Blocked then SlashCmdList["PFDB"]("tracker") end
   </Binding>

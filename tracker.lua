@@ -165,8 +165,15 @@ local function UpdateQuestDistances()
       end
     end
   end
-  if reorder then tracker.needsSort = true end
-  if reorder or relayout then tracker:ScheduleLayout() end
+  -- Zeilen duerfen nicht unter dem Mauszeiger wegspringen, sonst trifft der
+  -- Klick eine andere Quest. Umsortiert wird, sobald die Maus weg ist.
+  if reorder then tracker.reorderPending = true end
+  if tracker.reorderPending and not MouseIsOver(tracker) then
+    tracker.reorderPending = nil
+    tracker.needsSort = true
+    relayout = true
+  end
+  if relayout then tracker:ScheduleLayout() end
 end
 
 tracker = CreateFrame("Frame", "pfQuestMapTracker", UIParent)
@@ -622,6 +629,17 @@ end
 -- display). Cleared at the start of each ButtonEvent invocation.
 local board_cache = {}
 
+local function GetQuestEnder(questid)
+  local data = pfDB["quests"]["data"][questid]
+  local names = {}
+  for key, db in pairs({ ["U"] = "units", ["O"] = "objects" }) do
+    for _, id in pairs(data and data["end"] and data["end"][key] or {}) do
+      table.insert(names, pfDB[db]["loc"][id])
+    end
+  end
+  return getn(names) > 0 and table.concat(names, ", ") or UNKNOWN
+end
+
 function tracker.ButtonEvent(self)
   local self = self or this
   local title = self.title
@@ -727,13 +745,19 @@ function tracker.ButtonEvent(self)
       expanded = pfQuest_config["trackerexpand"] == "1"
       expand_states[title] = expanded and 1 or 0
     end
-    if objectives and objectives > 0 then
-      self.fold.label:SetText(expanded and "-" or "+")
-      self.fold:Show()
+    self.fold.label:SetText(expanded and "-" or "+")
+    self.fold:Show()
+
+    -- Fertige Quests und solche ohne Aufgaben nennen die Abgabe. So klappt
+    -- bei jeder Quest etwas auf; frueher blieb der Klick dort ohne Wirkung.
+    objectives = objectives or 0
+    if percent == 100 then
+      objectives = objectives + 1
+      board_cache[objectives] = { pfQuest_Loc["Turn in"] .. ": " .. GetQuestEnder(qid), nil, nil }
     end
 
     -- expand button to show objectives
-    if objectives and expanded then
+    if expanded then
       self:SetHeight(entryheight + objectives * fontsize)
 
       for i = 1, objectives, 1 do
@@ -1081,15 +1105,28 @@ function tracker.ButtonAdd(title, node)
     row.dist:SetPoint("TOPRIGHT", -4, -4)
     row.dist:SetTextColor(0.75, 0.75, 0.75)
 
+    -- Der ganze linke Streifen klappt, nicht nur das kleine Zeichen: bis zum
+    -- Beginn des Titels und auch neben den Aufgaben.
     row.fold = CreateFrame("Button", nil, row)
-    row.fold:SetPoint("TOPLEFT", 3, -2)
-    row.fold:SetWidth(14)
-    row.fold:SetHeight(16)
+    row.fold:SetPoint("TOPLEFT", 0, 0)
+    row.fold:SetPoint("BOTTOMLEFT", 0, 0)
+    row.fold:SetWidth(32)
+    row.fold:SetFrameLevel(row:GetFrameLevel() + 2)
     row.fold.label = row.fold:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.fold.label:SetFont(pfUI.font_default, 13)
     row.fold.label:SetTextColor(0.8, 0.8, 0.8)
-    row.fold.label:SetAllPoints()
-    row.fold:SetScript("OnClick", function() tracker.ToggleExpand(this:GetParent()) end)
+    row.fold.label:SetPoint("TOPLEFT", 3, -2)
+    row.fold.label:SetWidth(14)
+    row.fold.label:SetHeight(16)
+    row.fold:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.fold:SetScript("OnClick", function()
+      local row = this:GetParent()
+      if arg1 == "RightButton" then
+        pfQuest:ShowQuestMenu(row.title, row.node)
+      else
+        tracker.ToggleExpand(row)
+      end
+    end)
     row.fold:SetScript("OnEnter", function() this.label:SetTextColor(1, 0.82, 0) end)
     row.fold:SetScript("OnLeave", function() this.label:SetTextColor(0.8, 0.8, 0.8) end)
 

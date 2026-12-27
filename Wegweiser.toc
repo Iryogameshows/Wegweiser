@@ -2,9 +2,9 @@
 ## Title: Wegweiser
 ## Notes: Quest helper with selectable arrow. Based on pfQuest and pfQuest-turtle.
 ## Author: Iryo, based on pfQuest by Shagu, txtsd, Rivi
-## Version: 1.0.0
+## Version: 1.1.0
 ## X-Database: 1.0.39
-## OptionalDeps: pfUI, pfQuest, pfQuest-turtle
+## OptionalDeps: pfUI, pfQuest, pfQuest-turtle, pfExtend
 ## SavedVariables: pfQuest_questcache, pfQuest_global, pfQuest_turtlecount
 ## SavedVariablesPerCharacter: pfQuest_config, pfBrowser_fav, pfQuest_history, pfQuest_colors, pfQuest_server, pfQuest_track
 
@@ -84,4 +84,9 @@ turtle\pfquest-questlog.lua
 turtle\pfQuest-nameplates.lua
 turtle\pfQuest-announce.lua
 turtle\pfQuest-partyprogress.lua
+db\rewards.lua
+questinfo.lua
+questlist.lua
+questdetails.lua
+mobloot.lua
 turtle\pfQuest-config-resize.lua

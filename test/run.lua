@@ -261,6 +261,145 @@ end
 check("/ww arrow <name>", route.target and route.target.title == "Riverpaw Gnoll Bounty", route.target and route.target.title)
 WorldMapFrame:Hide(); SetMapToCurrentZone()
 
+-- [[ Klappen im Tracker ]]
+for _, title in ipairs({ "Gold Dust Exchange", "Kobold Camp Cleanup", "Red Leather Bandanas" }) do
+  local r = row(title)
+  local before = r.fold.label:GetText()
+  check("Klappzeichen da: " .. title, r.fold:IsVisible())
+  check("Klappflaeche breit genug", r.fold:GetWidth() >= 30)
+  WOW.click(r.fold); WOW.tick(0.2)
+  local open = r.fold.label:GetText()
+  check("Klick links klappt: " .. title, open ~= before, before)
+  local lines = 0
+  for _, o in pairs(r.objectives) do if o:IsShown() then lines = lines + 1 end end
+  check("offen zeigt Zeilen, zu keine: " .. title, (open == "-") == (lines > 0), open .. " " .. lines)
+  WOW.click(r.fold); WOW.tick(0.2)
+  check("zweiter Klick klappt zurueck: " .. title, r.fold.label:GetText() == before)
+end
+WOW.click(row("Gold Dust Exchange").fold, "RightButton"); WOW.tick(0.1)
+errors("Klappen")
+
+-- [[ Questketten ]]
+local qi = pfQuest.questinfo
+local began = os.clock()
+local tree = qi:GetZoneTree(12)
+print(string.format("Questverzeichnis aufbauen: %.2f s", os.clock() - began))
+began = os.clock(); qi:GetZoneTree(12)
+print(string.format("Zone neu aufbauen: %.3f s", os.clock() - began))
+local total, once, twice = 0, {}, nil
+local function walk(nodes) for _, n in ipairs(nodes) do
+  total = total + 1
+  if once[n.id] then twice = n.id end
+  once[n.id] = true
+  assert(qi.states[n.state], n.state)
+  walk(n.children)
+end end
+walk(tree)
+check("Elwynn hat Quests", total > 40, total)
+check("keine Quest doppelt", not twice, twice)
+check("aktive Quest als aktiv", qi:GetState(11) == "active", qi:GetState(11))
+check("erledigte Quest als erledigt", qi:GetState(33) == "done", qi:GetState(33))
+for zone in pairs({ [12] = 1, [40] = 1, [10] = 1, [14] = 1, [33] = 1, [1519] = 1 }) do qi:GetZoneTree(zone) end
+local prereq
+for id in pairs(once) do if qi:GetState(id) == "prereq" and qi:GetNextStep(id) ~= id then prereq = id end end
+check("Vorquest gefunden", prereq)
+check("Vorquest ist machbar", prereq and qi:GetState(qi:GetNextStep(prereq)) ~= "prereq")
+errors("Questketten")
+
+-- Pfeil auf eine Quest, die man noch nicht hat
+local open
+for id in pairs(once) do
+  local d = pfDB.quests.data[id]
+  if qi:GetState(id) == "available" and d.start and d.start.U then open = id end
+end
+check("offene Quest in Elwynn", open)
+pfQuest:PointToQuest(open); WOW.tick(1)
+errors("Pfeil auf offene Quest")
+check("Ziel gesetzt", route.target and route.target.questid == open)
+check("Pfeil hat Ort", route.resolved and route.resolved.distance, qi:GetTitle(open))
+local opentitle = qi:GetTitle(open)
+WOW.tick(20)
+check("Ziel bleibt", route.target and route.target.questid == open)
+route:ClearTarget(); WOW.tick(0.5)
+check("Hilfsmarke wieder weg", not (pfMap.titleIndex.PFDB and pfMap.titleIndex.PFDB[opentitle]))
+
+-- Liste auf der Karte
+SlashCmdList.PFDB("list"); WOW.tick(0.5)
+errors("Questliste oeffnen")
+local list = WegweiserQuestList
+list.list.h = 400; WOW.tick(0.2)
+check("Liste offen", list:IsVisible() and WorldMapFrame:IsShown())
+check("Liste zeigt Zone", list.caption:GetText() == "Elwynn Forest", list.caption:GetText())
+check("Liste gefuellt", getn(list.list.data) > 10 and getn(list.list.rows) == 22, getn(list.list.data) .. "/" .. getn(list.list.rows))
+local n, fold = getn(list.list.data), nil
+for _, r in ipairs(list.list.rows) do if r.fold:IsShown() and r.fold.label:GetText() == "+" then fold = fold or r end end
+check("Kette zum Aufklappen", fold)
+if fold then WOW.click(fold.fold); check("Kette klappt auf", getn(list.list.data) > n) end
+local r1 = list.list.rows[1]
+WOW.run(r1, "OnEnter"); WOW.run(r1, "OnLeave"); WOW.click(r1); WOW.tick(0.5); WOW.click(r1, "RightButton"); WOW.tick(0.2)
+errors("Zeile der Questliste")
+WOW.run(list.list, "OnMouseWheel", -1)
+check("Mausrad blaettert", list.list.offset == 3, list.list.offset)
+pfQuest_config.listdone = "0"; pfQuest:RefreshQuestList()
+for _, e in ipairs(list.list.data) do if e.node.state == "done" and not e.node.open then check("Erledigte ausgeblendet", nil, e.node.id) end end
+pfQuest_config.listdone = "1"
+SetMapZoom(1, 1); WOW.fire("WORLD_MAP_UPDATE"); WOW.tick(0.5)
+check("Liste folgt der Karte", list.caption:GetText() == "Durotar", list.caption:GetText())
+SetMapZoom(1); WOW.fire("WORLD_MAP_UPDATE"); WOW.tick(0.5)
+errors("Kontinentkarte mit Liste")
+SetMapToCurrentZone(); SlashCmdList.PFDB("list"); check("Liste zu", not list:IsShown())
+WorldMapFrame:Hide(); WOW.tick(0.5); route:ClearTarget()
+
+-- Einzelheiten
+local rewarded = 0
+for id in pairs(WW_QuestRewards) do
+  if rewarded < 300 and pfDB.quests.loc[id] and pfDB.quests.data[id] then rewarded = rewarded + 1; pfQuest:ShowQuestDetails(id) end
+end
+pfQuest:ShowQuestDetails(9); WOW.tick(0.1)
+errors("Einzelheiten von " .. rewarded .. " Quests")
+check("Fenster offen", WegweiserQuestDetails:IsVisible())
+WOW.click(WegweiserQuestDetails.arrow); WegweiserQuestDetails:Hide()
+WOW.click(pfQuestInfo)
+GameTooltip.lines = {}
+pfDatabase:ShowExtendedTooltip(9, GameTooltip, UIParent)
+check("Belohnung im Tooltip", strfind(table.concat(GameTooltip.lines, "#"), "Experience | 110", 1, true))
+errors("Belohnungen")
+route:ClearTarget()
+
+-- [[ Beute ]]
+local mob = "Hogger"
+local oldname, oldexists, olditem = UnitName, UnitExists, GetItemInfo
+UnitName = function(u) if u == "mouseover" or u == "target" then return mob end return oldname(u) end
+UnitExists = function(u) return u == "mouseover" and mob and 1 or nil end
+UnitPlayerControlled = function() end
+-- jeder zweite Gegenstand ist dem Client bekannt
+GetItemInfo = function(id) if math.mod(id, 2) == 0 then return "Item" .. id, "item:" .. id, math.mod(id, 5), 1, "Armor", "Mail", 1, "", "tex" end end
+local function hover() GameTooltip.lines = {}; GameTooltip:Show(); WOW.fire("UPDATE_MOUSEOVER_UNIT"); WOW.tick(0.2); return getn(GameTooltip.lines) end
+local all = hover()
+errors("Beute im Tooltip")
+check("Beute im Tooltip: 5 Zeilen, Leerzeile, Rest", all == 7, all .. ": " .. table.concat(GameTooltip.lines, " # "))
+pfQuest_config.loottips = "0"; check("Beute abschaltbar", hover() == 0); pfQuest_config.loottips = "1"
+pfQuest_config.lootlines = "2"; check("Zeilenzahl einstellbar", hover() == 4); pfQuest_config.lootlines = "5"
+WOW.ctrl, WOW.alt = 1, 1; WOW.tick(0.2); WOW.ctrl, WOW.alt = nil, nil
+local loot = WegweiserLoot
+check("Strg+Alt oeffnet Fenster", loot:IsVisible()); loot.list.h = 340; WOW.tick(1)
+errors("Beutefenster")
+check("Fenster nennt Gegner", strfind(loot.caption:GetText(), "Hogger"), loot.caption:GetText())
+for _, tab in ipairs(loot.tabs) do WOW.click(tab) end
+WOW.click(loot.tabs[1])
+local last = loot.loot[getn(loot.loot)].item
+pfBrowser_fav.items[last] = "x"; loot:Fill(); check("Favorit zuerst", loot.loot[1].item == last)
+local first = loot.list.rows[1]
+WOW.run(first, "OnEnter"); WOW.run(first, "OnLeave"); WOW.click(first, "RightButton")
+check("Rechtsklick loest Favorit", not pfBrowser_fav.items[last])
+WOW.click(loot.list.rows[1]); WOW.tick(0.5); WorldMapFrame:Hide(); SlashCmdList.PFDB("clean")
+loot:Hide(); mob = "Gibt es nicht"; check("Gegner ohne Beute", hover() == 0)
+mob = nil; hover(); SlashCmdList.PFDB("loot")
+errors("Beute")
+UnitName, UnitExists, GetItemInfo = oldname, oldexists, olditem
+GameTooltip:Hide()
+SlashCmdList.PFDB("arrow riverpaw"); WOW.tick(1)
+
 -- [[ Fortschritt und Abgabe ]]
 WOW.quests[4].objectives[1] = { "Painted Gnoll Armband: 8/8", "item", true }; WOW.quests[4].complete = true
 WOW.fire("QUEST_LOG_UPDATE"); WOW.tick(3)
