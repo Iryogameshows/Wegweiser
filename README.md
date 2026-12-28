@@ -35,7 +35,13 @@ und TinyStick) neu geschrieben; dessen Belohnungsdaten liegen in
 | Gegner | Strg + Alt | ganze Beuteliste |
 | Pfeil | Mausrad | nächste / vorige Quest |
 | Pfeil | Rechtsklick | Quest auswählen |
-| Pfeil | Umschalt + Ziehen | verschieben |
+| Pfeil | Umschalt + Ziehen | verschieben, erst nach `/ww lock` |
+
+Tracker, Pfeil und Minimap-Knopf sind fest; `/ww lock` löst und sperrt sie.
+
+In einer Gruppe sieht jeder nur seine eigenen Quests. Wer den Fortschritt der
+anderen sehen will, schaltet ihn unter „Party Quest Sharing“ ein; das müssen
+alle tun.
 
 Laufende NPCs verfolgt der Pfeil live, solange sie anvisiert sind (Questgeber in
 der Nähe visiert er selbst an, abschaltbar). Das braucht `UnitXP_SP3` oder

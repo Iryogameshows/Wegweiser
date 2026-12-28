@@ -32,6 +32,7 @@ errors("Anmeldung")
 WOW.tick(25)
 errors("25 s Leerlauf")
 check("Fenstermethoden bekannt", getn(WOW.missing) == 0, table.concat(WOW.missing, " "))
+check("Umstellung 1.3.0", pfQuest_config.showPartyProgress == "0" and pfQuest_config.trackerlock == "1")
 check("alter Verlauf erhalten", pfQuest_history[33])
 check("alte Sperre uebernommen", pfQuest_config.trackerlock == "1" and pfQuest_config.lock == nil)
 
@@ -499,6 +500,59 @@ SUPERWOW_VERSION, UnitPosition, TargetByName, ClearTarget = nil, nil, nil, nil
 UnitName, UnitExists, UnitXP, UnitIsPlayer, UnitIsDead = unpack(o)
 WOW.fire("PLAYER_ENTERING_WORLD"); route:ClearTarget(); WOW.pos = { 0.5, 0.5 }
 SlashCmdList.PFDB("arrow riverpaw"); WOW.tick(1)
+
+-- [[ Gruppe ]]
+local sent, group = 0, 0
+local oldsend, oldgroup, oldunit = SendAddonMessage, GetNumPartyMembers, UnitName
+SendAddonMessage = function() sent = sent + 1 end
+GetNumPartyMembers = function() return group end
+UnitName = function(u) if u == "party1" then return "Freund" end return oldunit(u) end
+group = 1
+local friend
+local fire = WOW.fire
+friend = function()
+  for _, f in ipairs(WOW.frames) do if f.events.CHAT_MSG_ADDON then
+    event = "CHAT_MSG_ADDON"; WOW.run(f, "OnEvent", "pfqt", "V1I782Q11:5:8:Painted Gnoll Armband;", "PARTY", "Freund")
+  end end
+end
+local gnoll
+for id in pairs(pfDB.items.data[782].U) do gnoll = gnoll or pfDB.units.loc[id] end
+local function hint()
+  GameTooltip.lines = {}
+  pfMap:ShowTooltip({ quest = "Riverpaw Gnoll Bounty", title = "Riverpaw Gnoll Bounty", questid = 11, spawn = gnoll, item = { "Painted Gnoll Armband" }, addon = "PFQUEST" }, GameTooltip)
+  return table.concat(GameTooltip.lines, "#")
+end
+fire("PARTY_MEMBERS_CHANGED"); fire("QUEST_LOG_UPDATE"); friend(); WOW.tick(2)
+check("Gruppe: nichts gesendet", sent == 0, sent)
+local own = hint()
+check("Gruppe: nur eigene Quests im Tooltip", not strfind(own, "Freund") and strfind(own, "Riverpaw"), own)
+pfQuest_config.showPartyProgress = "1"; pfMap:ApplyPartySettings({ showPartyProgress = true }); WOW.tick(1); friend(); WOW.tick(1)
+check("Teilen an: gesendet", sent > 0)
+local both = hint()
+check("Teilen an: eigene Quest bleibt", string.sub(both, 1, string.len(own)) == own, both)
+check("Teilen an: Freund darunter", strfind(both, "Freund") and strfind(both, "5/8"), both)
+pfQuest_config.showPartyProgress = "0"; pfMap:ApplyPartySettings({ showPartyProgress = true }); sent = 0
+fire("QUEST_LOG_UPDATE"); friend(); WOW.tick(2)
+check("Teilen wieder aus", sent == 0 and hint() == own)
+SendAddonMessage, GetNumPartyMembers, UnitName = oldsend, oldgroup, oldunit
+errors("Gruppe")
+
+-- [[ Verschieben ]]
+local moved = 0
+local function drag()
+  moved = 0; WOW.shift = 1
+  for _, f in ipairs({ tracker, arrow, pfQuestIcon }) do
+    f.StartMoving = function() moved = moved + 1 end
+    WOW.run(f, "OnMouseDown", "LeftButton"); WOW.run(f, "OnDragStart"); WOW.run(f, "OnDragStop"); WOW.run(f, "OnMouseUp", "LeftButton")
+  end
+  WOW.shift = nil
+  return moved
+end
+pfQuest_config.trackerlock = "1"; pfQuest_config.trackerpos = nil
+check("gesperrt bewegt sich nichts", drag() == 0 and not pfQuest_config.trackerpos, moved)
+SlashCmdList.PFDB("lock"); check("/ww lock loest", drag() == 3, moved)
+SlashCmdList.PFDB("lock"); check("und sperrt wieder", drag() == 0, moved)
+errors("Verschieben")
 
 -- [[ Fortschritt und Abgabe ]]
 WOW.quests[4].objectives[1] = { "Painted Gnoll Armband: 8/8", "item", true }; WOW.quests[4].complete = true

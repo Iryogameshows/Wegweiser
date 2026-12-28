@@ -199,6 +199,7 @@ end)
 
 tracker:SetScript("OnMouseUp", function()
   this:StopMovingOrSizing()
+  if IsLocked() then return end
   local anchor, x, y = pfUI.api.ConvertFrameAnchor(this, pfUI.api.GetBestAnchor(this))
   this:ClearAllPoints()
   this:SetPoint(anchor, x, y)

@@ -1,4 +1,8 @@
 if WW_Blocked then return end pfQuestChangelog:Register("Wegweiser", {
+{ ["version"] = "1.3.0", ["date"] = "2026-12-29", ["notes"] = {
+"Party: everyone only sees their own quests. Sharing progress is off by default, and when turned on, party quests are listed below your own instead of replacing them.",
+"Tracker, arrow and minimap button are locked in place. /ww lock unlocks them."
+} },
 { ["version"] = "1.2.0", ["date"] = "2026-12-27", ["notes"] = {
 "Arrow, map and minimap follow walking NPCs live. Needs UnitXP_SP3 or SuperWoW; /ww live shows whether it works."
 } },

@@ -354,7 +354,7 @@ SlashCmdList["PFDB"] = function(input, editbox)
   if arg1 == "lock" then
     pfQuest_config["trackerlock"] = pfQuest_config["trackerlock"] == "1" and "0" or "1"
     DEFAULT_CHAT_FRAME:AddMessage(
-      "Wegweiser Tracker: " .. (pfQuest_config["trackerlock"] == "1" and "Locked" or "Unlocked")
+      "Wegweiser tracker, arrow and minimap button: " .. (pfQuest_config["trackerlock"] == "1" and "Locked" or "Unlocked")
     )
     return
   end

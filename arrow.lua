@@ -47,10 +47,15 @@ arrow.description:SetTextColor(1, 0.9, 0.7)
 -- [[ Bedienung ]]
 
 arrow:SetScript("OnDragStart", function()
-  if IsShiftKeyDown() then this:StartMoving() end
+  if IsShiftKeyDown() and pfQuest_config["trackerlock"] ~= "1" then
+    this:StartMoving()
+    this.moving = true
+  end
 end)
 
 arrow:SetScript("OnDragStop", function()
+  if not this.moving then return end
+  this.moving = nil
   this:StopMovingOrSizing()
   local anchor, x, y = pfUI.api.ConvertFrameAnchor(this, pfUI.api.GetBestAnchor(this))
   this:ClearAllPoints()
@@ -77,7 +82,7 @@ arrow:SetScript("OnEnter", function()
   GameTooltip:AddDoubleLine(L["Mouse Wheel"], L["Next / previous quest"], 1, 1, 1, 0.8, 0.8, 0.8)
   GameTooltip:AddDoubleLine(L["Right-Click"], L["Choose a quest"], 1, 1, 1, 0.8, 0.8, 0.8)
   GameTooltip:AddDoubleLine(L["Left-Click"], L["Show on map"], 1, 1, 1, 0.8, 0.8, 0.8)
-  GameTooltip:AddDoubleLine(L["Shift-Drag"], L["Move"], 1, 1, 1, 0.8, 0.8, 0.8)
+  if pfQuest_config["trackerlock"] ~= "1" then GameTooltip:AddDoubleLine(L["Shift-Drag"], L["Move"], 1, 1, 1, 0.8, 0.8, 0.8) end
   GameTooltip:Show()
 end)
 

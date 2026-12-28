@@ -18,7 +18,7 @@ do -- minimap icon
   pfQuestIcon:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 0, 0)
 
   pfQuestIcon:SetScript("OnDragStart", function()
-    if IsShiftKeyDown() then
+    if IsShiftKeyDown() and pfQuest_config["trackerlock"] ~= "1" then
       this:StartMoving()
     end
   end)
@@ -39,7 +39,9 @@ do -- minimap icon
     GameTooltip:SetOwner(this, ANCHOR_BOTTOMLEFT)
     GameTooltip:SetText("Wegweiser", 1, 1, 1, 1)
     GameTooltip:AddDoubleLine(pfQuest_Loc["Left-Click"], pfQuest_Loc["Shortcut Menu"], 1, 1, 1, 1, 1, 1)
-    GameTooltip:AddDoubleLine(pfQuest_Loc["Shift-Click"], pfQuest_Loc["Move Button"], 1, 1, 1, 1, 1, 1)
+    if pfQuest_config["trackerlock"] ~= "1" then
+      GameTooltip:AddDoubleLine(pfQuest_Loc["Shift-Click"], pfQuest_Loc["Move Button"], 1, 1, 1, 1, 1, 1)
+    end
     GameTooltip:Show()
   end)
 

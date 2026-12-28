@@ -150,7 +150,7 @@ pfQuest_defconfig = {
 
   { text = L["Quest Tracker"], default = nil, type = "header", page = "tracker" },
   { text = L["Enable Quest Tracker"], default = "1", type = "checkbox", config = "showtracker" },
-  { text = L["Lock Position"], default = "0", type = "checkbox", config = "trackerlock" },
+  { text = L["Lock Position"], default = "1", type = "checkbox", config = "trackerlock", tooltip = L["Tracker, arrow and minimap button cannot be moved while this is checked."] },
   { text = L["Sort Quests By"], default = "level", type = "choice", config = "trackerquestsort", choices = {
     { "level", L["Level"] }, { "distance", L["Distance"] }, { "zone", L["Zone"] },
   } },
@@ -555,6 +555,14 @@ function pfQuestConfig:LoadConfig()
     pfQuest_config["trackerlock"] = pfQuest_config["lock"] and "1" or "0"
     pfQuest_config["lock"] = nil
   end
+  -- einmalig ab 1.3.0: Quests der Gruppe aus, Fenster fest
+  if not pfQuest_config["migrated130"] then
+    pfQuest_config["migrated130"] = "1"
+    pfQuest_config["showPartyProgress"] = "0"
+    pfQuest_config["showPartyQuestPins"] = "0"
+    pfQuest_config["showPartyQuestPinsRoutable"] = "0"
+    pfQuest_config["trackerlock"] = "1"
+  end
   local mode = pfQuest_config["minimaprefresh"] or "smooth"
   if mode ~= "smooth" and mode ~= "balanced" and mode ~= "performance" then mode = "smooth" end
   pfQuest_config["minimaprefresh"] = mode
@@ -706,7 +714,7 @@ local function HandleConfigToggle(input)
   elseif input.config == "hideChickenQuests" or input.config == "hideFelwoodFlowers"
       or input.config == "hidePvPQuests" or input.config == "hideDonationQuests" then
     pfQuestConfig.questFiltersPending = true
-  elseif input.config == "showPartyQuestPins" or input.config == "showPartyQuestPinsRoutable" then
+  elseif input.config == "showPartyProgress" or input.config == "showPartyQuestPins" or input.config == "showPartyQuestPinsRoutable" then
     pfQuestConfig.partySettingsPending = pfQuestConfig.partySettingsPending or {}
     pfQuestConfig.partySettingsPending[input.config] = true
   elseif input.config and string.find(input.config, "^lootPanel") then

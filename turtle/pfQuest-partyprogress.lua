@@ -11,6 +11,13 @@ local lastBroadcastState = {}
 local previousQuestList = {}
 local lastPartyPinSignature = nil
 
+-- Ohne eine der beiden Anzeigen wird weder gesendet noch empfangen: Jeder
+-- sieht nur seine eigenen Quests.
+local function IsSharing()
+    return pfQuest_config and (pfQuest_config["showPartyProgress"] == "1"
+        or pfQuest_config["showPartyQuestPins"] == "1") and true or false
+end
+
 local function CleanupPartyData()
     local validPlayers = {}
     validPlayers[UnitName("player")] = true
@@ -777,6 +784,11 @@ function pfMap:ApplyPartySettings(changes)
             end
         end
     end
+    if not IsSharing() then
+        partyQuestData = {}
+    elseif self.RequestPartyQuests then
+        self:RequestPartyQuests()
+    end
     if pfQuest.route then pfQuest.route:Reset() end
     self.lastRouteMap = nil
     self.queue_update = GetTime()
@@ -842,14 +854,12 @@ local function BuildQuestGroups(matchedKey)
     return questGroups
 end
 
-local function AddQuestGroupLines(tooltip, questGroups, shouldSkipHeader)
+local function AddQuestGroupLines(tooltip, questGroups)
     tooltip:AddLine(" ")
+    tooltip:AddLine(pfQuest_Loc["Party members' quests"], 0.55, 0.75, 1)
 
     for questName, lines in pairs(questGroups) do
-        if not (shouldSkipHeader and shouldSkipHeader(questName)) then
-            local symbol = "|cff555555[|cffffcc00!|cff555555]|r "
-            tooltip:AddLine(symbol .. questName, 1, 1, 0)
-        end
+        tooltip:AddLine(questName, 0.75, 0.75, 0.75)
 
         for _, line in ipairs(lines) do
             local classColor = GetClassColor(line.player)
@@ -894,14 +904,7 @@ local function HookGameTooltip()
         DebugPrint("HookGameTooltip: unit=" .. unitName .. " hasData=" .. tostring(hasData))
         if not hasData then return end
 
-        AddQuestGroupLines(GameTooltip, BuildQuestGroups(unitName), function(questName)
-            for qid = 1, GetNumQuestLogEntries() do
-                if pfQuestCompat.GetQuestLogTitle(qid) == questName then
-                    return true
-                end
-            end
-            return false
-        end)
+        AddQuestGroupLines(GameTooltip, BuildQuestGroups(unitName))
         GameTooltip:Show()
     end)
 end
@@ -981,20 +984,11 @@ local function HookPfQuestTooltip()
 
         DebugPrint("ShowTooltip: hasPartyData=" .. tostring(hasPartyData) .. " matchedKey=" .. tostring(matchedKey) .. " mouseoverExists=" .. tostring(UnitExists("mouseover")))
 
+        -- Die eigene Quest steht immer da, die der Gruppe getrennt darunter.
+        orig_ShowTooltip(self, meta, tooltip)
         if hasPartyData and matchedKey and not UnitExists("mouseover") then
-            local oldquest = meta["quest"]
-            meta["quest"] = nil
-            local ok = pcall(orig_ShowTooltip, self, meta, tooltip)
-            meta["quest"] = oldquest
-            if not ok then
-                DebugPrint("orig_ShowTooltip failed while suppressing quest line")
-            end
-
             AddQuestGroupLines(tooltip, BuildQuestGroups(matchedKey))
-
             tooltip:Show()
-        else
-            orig_ShowTooltip(self, meta, tooltip)
         end
     end
 
@@ -1006,6 +1000,7 @@ end
 -- pass after the client has settled.
 local mappingRefresh = CreateFrame("Frame")
 local function QueueMappingRefresh(forceFullSync, requestPeers)
+    if not IsSharing() then return end
     mappingRefresh.forceFullSync = mappingRefresh.forceFullSync or forceFullSync
     mappingRefresh.requestPeers = mappingRefresh.requestPeers or requestPeers
     mappingRefresh.elapsed = 0
@@ -1034,11 +1029,16 @@ local function QueueMappingRefresh(forceFullSync, requestPeers)
     end)
 end
 
+function pfMap:RequestPartyQuests()
+    QueueMappingRefresh(true, true)
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:RegisterEvent("PARTY_MEMBERS_CHANGED")
 eventFrame:RegisterEvent("QUEST_LOG_UPDATE")
 eventFrame:SetScript("OnEvent", function()
+    if not IsSharing() then return end
     if event == "CHAT_MSG_ADDON" then
         local prefix, message, channel, sender = arg1, arg2, arg3, arg4
         if prefix == "pfqt" then
@@ -1082,9 +1082,10 @@ local function ExtendPfQuestConfig()
 
     table.insert(pfQuest_defconfig, {
         text = "Show Party Quest Progress on Tooltips",
-        default = "1",
+        default = "0",
         type = "checkbox",
-        config = "showPartyProgress"
+        config = "showPartyProgress",
+        tooltip = "Lists the quests of your party members below your own. Every member has to turn this on. While it is off, your quests are not sent to anyone."
     })
 
     table.insert(pfQuest_defconfig, {
@@ -1103,7 +1104,7 @@ local function ExtendPfQuestConfig()
         tooltip = "This feature is still being tested. When enabled, the navigation arrow can target a party member's quest objective marker, not just your own."
     })
 
-    pfQuest_config["showPartyProgress"] = pfQuest_config["showPartyProgress"] or "1"
+    pfQuest_config["showPartyProgress"] = pfQuest_config["showPartyProgress"] or "0"
     pfQuest_config["showPartyQuestPins"] = pfQuest_config["showPartyQuestPins"] or "0"
     pfQuest_config["showPartyQuestPinsRoutable"] = pfQuest_config["showPartyQuestPinsRoutable"] or "0"
 end
@@ -1129,7 +1130,7 @@ configExtenderFrame:SetScript("OnEvent", function()
                 rebuildRetries = rebuildRetries + 1
                 if pfDB and pfDB["quests"] and pfDB["quests"]["data"] then
                     RebuildQuestMappings()
-                    if GetNumPartyMembers() > 0 then
+                    if GetNumPartyMembers() > 0 and IsSharing() then
                         SendAddonMessage("PFQT_SYNC", "1", "PARTY")
                         ShareQuestData(true)
                     end
